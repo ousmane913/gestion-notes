@@ -1,0 +1,15 @@
+{% extends 'layout.html' %}
+{% block titre %}Journal{% endblock %}
+{% block contenu %}
+<div><h1>Journal des modifications</h1><p class="sous">Toute action de gestion sur les évaluations et les notes est enregistrée</p></div>
+<div class="carte"><table>
+<tr><th>Date</th><th>Utilisateur</th><th>Action</th><th>Concerne</th><th>Changement</th></tr>
+{% for l in lignes %}
+<tr>
+<td>{{ l.entree.created_at|date:"d/m/Y H:i" }}</td><td>{{ l.entree.utilisateur }}</td>
+<td><span class="chip chip-{{ l.classe }}">{{ l.libelle }}</span></td><td>{{ l.cible }}</td><td>{{ l.change }}</td>
+</tr>
+{% empty %}<tr><td colspan="5">Aucune entrée pour le moment.</td></tr>
+{% endfor %}
+</table></div>
+{% endblock %}

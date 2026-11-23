@@ -1,0 +1,15 @@
+{% extends 'layout.html' %}
+{% block titre %}Nouvelle évaluation{% endblock %}
+{% block contenu %}
+<div><h1>Nouvelle évaluation</h1><p class="sous">Choisissez la matière, le type et le barème (10 ou 20)</p></div>
+<form method="post" class="carte formulaire">{% csrf_token %}
+{% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% for champ in form %}
+<label>{{ champ.label }}{{ champ }}{% for e in champ.errors %}<span class="erreur">{{ e }}</span>{% endfor %}</label>
+{% endfor %}
+<div style="flex-basis:100%" class="actions">
+<a class="bouton second" href="{% url 'espace_enseignant' %}">Annuler</a>
+<button class="bouton" type="submit">Créer et saisir les notes</button>
+</div>
+</form>
+{% endblock %}

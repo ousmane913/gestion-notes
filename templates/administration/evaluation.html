@@ -1,0 +1,44 @@
+{% extends 'layout.html' %}
+{% block titre %}Évaluation{% endblock %}
+{% block contenu %}
+<div class="entete">
+<div><h1>{{ evaluation.matiere.intitule }}</h1>
+<p class="sous">{{ evaluation.matiere.classe }} · {{ evaluation.type_evaluation }} du {{ evaluation.date_evaluation|date:"d/m/Y" }} · sur {{ evaluation.bareme|floatformat:"-2" }} · coefficient {{ evaluation.coefficient|floatformat:"-2" }}</p></div>
+<span class="chip chip-{{ evaluation.statut }}">{{ evaluation.get_statut_display }}</span>
+</div>
+{% if evaluation.statut == 'brouillon' %}<div class="message info">Cette évaluation est encore chez l’enseignant : rien à valider pour le moment.</div>{% endif %}
+{% if evaluation.statut == 'soumis' and a_statuer %}<div class="message info">{{ a_statuer }} absence{{ a_statuer|pluralize }} à statuer : choisissez « Justifiée » (exclue du calcul) ou « Injustifiée » (comptée zéro) avant de valider.</div>{% endif %}
+<div class="carte"><table>
+<tr><th>Matricule</th><th>Étudiant</th><th>Note</th><th>Présence</th><th>Action</th></tr>
+{% for l in lignes %}
+<tr>
+<td>{{ l.etudiant.matricule }}</td><td>{{ l.etudiant.utilisateur.last_name }} {{ l.etudiant.utilisateur.first_name }}</td>
+<td>{% if l.note.valeur is not None %}{{ l.valeur }}{% else %}—{% endif %}</td>
+<td>{% if not l.note %}—{% elif l.note.absence == 'aucune' %}Présent{% else %}<span class="chip chip-{{ l.note.absence }}">{{ l.note.get_absence_display }}</span>{% endif %}</td>
+<td>
+{% if l.note and l.note.absence != 'aucune' and evaluation.statut == 'soumis' %}
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="absence"><input type="hidden" name="note" value="{{ l.note.pk }}">
+<button class="bouton choix-j{% if l.note.absence == 'justifiee' %} coche{% endif %}" name="decision" value="justifiee" type="submit">Justifiée</button>
+<button class="bouton choix-i{% if l.note.absence == 'injustifiee' %} coche{% endif %}" name="decision" value="injustifiee" type="submit">Injustifiée</button></form>
+{% elif l.note and l.note.absence == 'aucune' and evaluation.statut == 'publie' %}
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="corriger"><input type="hidden" name="note" value="{{ l.note.pk }}">
+<input name="valeur" value="{{ l.valeur }}" inputmode="decimal" aria-label="Nouvelle note de {{ l.etudiant.utilisateur }}"><button class="bouton second" type="submit">Corriger</button></form>
+{% else %}—{% endif %}
+</td>
+</tr>
+{% endfor %}
+</table></div>
+<div class="panneau">
+<a class="bouton second" href="{% url 'espace_admin' %}">Retour à la liste</a>
+<div class="actions">
+{% if evaluation.statut == 'soumis' %}
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="renvoyer"><input name="motif" placeholder="Motif du renvoi" aria-label="Motif du renvoi" required><button class="bouton second" type="submit">Renvoyer à l’enseignant</button></form>
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="valider"><button class="bouton" type="submit"{% if a_statuer %} disabled{% endif %}>Valider</button></form>
+{% elif evaluation.statut == 'valide' %}
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="publier"><button class="bouton" type="submit">Publier</button></form>
+{% elif evaluation.statut == 'publie' %}
+<form method="post" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="depublier"><button class="bouton second" type="submit">Dépublier</button></form>
+{% endif %}
+</div>
+</div>
+{% endblock %}

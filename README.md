@@ -1,0 +1,128 @@
+# Gestion des notes : version Django
+
+Projet de gestion des notes d'un établissement (enseignants, administration, étudiants).
+Cette version contient : le projet configuré, les modèles et migrations (MySQL), la logique métier
+(cycle brouillon > soumis > validé > publié, absences, moyennes), l'administration Django,
+la connexion avec redirection par rôle, un jeu de données de test et 36 tests automatiques.
+Les écrans enseignant, administration et étudiant sont l'étape suivante (voir les maquettes).
+
+## 1. Installation
+
+Python 3.10 ou plus récent et MySQL 8 sont nécessaires. Ouvrez un terminal dans le dossier du projet.
+
+### Créer l'environnement virtuel
+
+    python -m venv venv
+
+### Activer l'environnement virtuel
+
+| Système | Commande |
+|---|---|
+| Windows, PowerShell | `venv\Scripts\Activate.ps1` |
+| Windows, invite de commandes (cmd) | `venv\Scripts\activate.bat` |
+| Linux ou macOS | `source venv/bin/activate` |
+
+Si PowerShell refuse (« l'exécution de scripts est désactivée »), lancez d'abord, dans la même fenêtre :
+`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+
+Le terminal affiche `(venv)` au début de la ligne quand l'environnement est actif.
+Pour le quitter : `deactivate`.
+
+### Installer les dépendances
+
+    pip install -r requirements.txt
+
+## 2. Base de données MySQL
+
+Créez la base (adaptez l'utilisateur) :
+
+    mysql -u root -p -e "CREATE DATABASE gestion_notes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+Copiez le fichier de configuration puis renseignez `DB_USER` et `DB_PASSWORD` :
+
+| Système | Commande |
+|---|---|
+| Windows | `copy .env.example .env` |
+| Linux ou macOS | `cp .env.example .env` |
+
+Le fichier `.env` ne doit jamais être publié (il est déjà dans `.gitignore`).
+Pour un essai rapide sans MySQL, mettez `DB_ENGINE=sqlite` dans `.env`.
+
+## 3. Créer les tables et charger les données de test
+
+    python manage.py migrate
+    python manage.py charger_donnees_test
+    python manage.py runserver
+
+Ouvrez http://127.0.0.1:8000/ . Mot de passe de tous les comptes : `motdepasse123`.
+
+| Rôle | Identifiant |
+|---|---|
+| Administrateur | `admin` |
+| Enseignant A (Java, Intelligence artificielle) | `ensa` |
+| Enseignant B (Probabilités, Statistiques) | `ensb` |
+| Étudiants | `21INF001` à `21INF005` (le matricule sert d'identifiant) |
+
+Le back-office Django est sur http://127.0.0.1:8000/admin/ (compte `admin`).
+
+## 4. Tests
+
+    python manage.py test
+
+Avec MySQL, Django crée puis supprime une base `test_gestion_notes` : l'utilisateur MySQL doit avoir le droit de créer des bases.
+
+## 5. Moyennes attendues avec le jeu de données (calculées à la main)
+
+Règles : chaque note est ramenée sur 20 (valeur / barème x 20) ; seules les évaluations publiées comptent ;
+une absence justifiée est exclue ; une absence injustifiée compte zéro ; la moyenne générale pondère les matières
+(Java 3, Probabilités 2, Intelligence artificielle 3, Statistiques 2 non publiée donc ignorée) et n'arrondit qu'à la fin.
+
+| Matricule | Étudiant | Moyenne en IA | Moyenne générale |
+|---|---|---|---|
+| 21INF001 | Kouassi Aya | 14,00 | 14,13 |
+| 21INF002 | Traoré Ibrahim | 12,67 | 12,19 |
+| 21INF003 | Koné Mariam | 16,67 | 16,38 |
+| 21INF004 | Yao Kévin | 8,00 (devoir injustifié = 0) | 9,75 |
+| 21INF005 | Bamba Fatou | 16,00 (examen justifié exclu) | 13,50 |
+
+La version Laravel doit afficher exactement les mêmes valeurs avec le même jeu de données.
+
+### Visibilité des notes et état d'une matière
+
+Un étudiant ne voit une note qu'une fois son évaluation **publiée**. Sur le relevé, chaque matière porte un état :
+
+- **En attente de publication** : aucune évaluation de la matière n'est publiée (pas de moyenne) ;
+- **Moyenne provisoire** : une partie seulement des évaluations est publiée (ex. « 1 évaluation sur 2 publiée ») ;
+- **Moyenne complète** : toutes les évaluations existantes de la matière sont publiées.
+
+### Rang et effectif
+
+- L'**effectif** est saisi par l'administration pour chaque classe (Référentiels, onglet Classes, « Modifier », champ Effectif).
+  Il ne peut pas être inférieur au nombre d'étudiants déjà inscrits dans l'application.
+- Le **rang** est calculé automatiquement d'après la moyenne générale arrondie (celle qui est affichée) : 1er, 2e, 3e...
+  Les ex æquo partagent le même rang (1, 2, 2, 4). Un étudiant sans moyenne n'a pas de rang.
+- Le rang n'est affiché que lorsque l'effectif est renseigné. Il est marqué « provisoire » tant que toutes les matières
+  de l'étudiant ne sont pas publiées. L'étudiant voit son rang, jamais les moyennes des autres.
+
+| Matricule | Moyenne générale | Rang (effectif 5) |
+|---|---|---|
+| 21INF003 | 16,38 | 1er |
+| 21INF001 | 14,13 | 2e |
+| 21INF005 | 13,50 | 3e |
+| 21INF002 | 12,19 | 4e |
+| 21INF004 | 9,75 | 5e |
+
+## 6. Structure
+
+- `config/` : réglages (MySQL, français, fuseau Africa/Abidjan) et routes.
+- `comptes/` : modèle `Utilisateur` (rôles), connexion, redirection par rôle, contrôle d'accès côté serveur.
+- `scolarite/` : périodes, filières, classes, étudiants, enseignants, matières, affectations.
+- `notes/` : types d'évaluation, évaluations, notes, journal ; `services.py` (cycle de statuts) et `calculs.py` (moyennes).
+- Les noms de tables et de colonnes suivent le script SQL du dossier de conception.
+
+## 7. Dépannage
+
+- `Access denied for user` : vérifiez `DB_USER` et `DB_PASSWORD` dans `.env`.
+- `Unknown database 'gestion_notes'` : la base n'est pas créée (étape 2).
+- `Can't connect to MySQL server` : le service MySQL n'est pas démarré (XAMPP, WAMP ou service Windows).
+- Ne changez pas `AUTH_USER_MODEL` après la première migration : il faudrait recréer la base.

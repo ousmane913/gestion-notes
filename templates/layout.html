@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}Gestion des notes{% endblock %}</title>
+<style>
+.theme-ens{--g1:#0F766E;--g2:#134E4A;--ac:#0F766E;--bg:#F0FDFA;--ti:#CCFBF1;--dk:#115E59}
+.theme-adm{--g1:#4338CA;--g2:#312E81;--ac:#4338CA;--bg:#EEF2FF;--ti:#E0E7FF;--dk:#3730A3}
+.theme-etu{--g1:#C2410C;--g2:#9F1239;--ac:#C2410C;--bg:#FFF7ED;--ti:#FFEDD5;--dk:#9A3412}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#111827;background:var(--bg)}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+nav{flex:0 0 220px;box-sizing:border-box;background:linear-gradient(180deg,var(--g1),var(--g2));color:#fff;padding:24px 16px;display:flex;flex-direction:column;gap:6px}
+nav .logo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+nav .logo span{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center}
+nav .role{font-size:13px;color:rgba(255,255,255,.88);margin:6px 0 20px}
+nav a{padding:11px 12px;border-radius:10px;font-size:15px;color:#fff;text-decoration:none}
+nav a.actif{background:rgba(255,255,255,.2);font-weight:600}
+nav form{margin-top:auto}
+nav button{width:100%;min-height:44px;border:1px solid rgba(255,255,255,.5);border-radius:10px;background:transparent;color:#fff;font:inherit;cursor:pointer}
+main{flex:1 1 320px;min-width:0;box-sizing:border-box;padding:32px 40px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:28px;color:var(--dk)}
+.sous{margin:6px 0 0;font-size:15px;color:#4B5563}
+.entete{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.carte{background:#fff;border:1px solid #DDE2EC;border-radius:14px;overflow-x:auto}
+.formulaire{padding:16px 20px;display:flex;flex-wrap:wrap;gap:16px}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:480px}
+th{padding:12px 16px;text-align:left;font-size:13px;font-weight:600;color:var(--dk);background:var(--ti)}
+td{padding:12px 16px;border-bottom:1px solid #EEF0F5}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--dk)}
+input,select{height:44px;box-sizing:border-box;padding:0 12px;border:1px solid #B8C0D0;border-radius:8px;background:#fff;font:inherit}
+td input{width:96px}
+.bouton{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+.bouton.second{background:#fff;color:var(--dk);border:1.5px solid var(--ac)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;justify-content:flex-end}
+.chip{padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600;background:#E5E7EB;color:#374151}
+.chip-soumis{background:#FEF3C7;color:#92400E}.chip-valide{background:#DBEAFE;color:#1E40AF}.chip-publie{background:#D1FAE5;color:#065F46}
+.chip-a_statuer{background:#FEF3C7;color:#92400E}.chip-justifiee{background:#EDE9FE;color:#5B21B6}.chip-injustifiee{background:#FFE4E6;color:#9F1239}
+.message{padding:12px 16px;border-radius:10px;font-weight:600}
+.message.success{background:#D1FAE5;color:#065F46}.message.error{background:#FFE4E6;color:#9F1239}.message.info{background:#FEF3C7;color:#92400E}
+.erreur{color:#9F1239;font-size:13px;font-weight:600}
+.stats{display:flex;flex-wrap:wrap;gap:16px}
+.stat{flex:1 1 160px;border-radius:14px;padding:16px 20px;font-weight:600;font-size:14px}
+.stat b{display:block;font-size:32px}
+.stat.s{background:#FEF3C7;color:#92400E}.stat.v{background:#DBEAFE;color:#1E40AF}.stat.p{background:#D1FAE5;color:#065F46}.stat.b{background:#E5E7EB;color:#374151}
+.onglets{display:flex;flex-wrap:wrap;gap:8px}
+.onglets a{padding:10px 16px;border-radius:999px;border:1px solid #C7D2FE;background:#fff;color:var(--dk);font-weight:600;font-size:14px;text-decoration:none}
+.onglets a.actif{background:var(--ac);color:#fff;border-color:var(--ac)}
+form.en-ligne{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0}
+.bouton[disabled]{background:#E5E7EB;color:#4B5563;cursor:not-allowed;border:0}
+.bouton.choix-j{background:#EDE9FE;color:#5B21B6;border:1.5px solid #7C3AED}
+.bouton.choix-i{background:#FFE4E6;color:#9F1239;border:1.5px solid #BE185D}
+.bouton.coche{box-shadow:0 0 0 3px rgba(17,24,39,.35)}
+.panneau{background:#fff;border:1px solid #DDE2EC;border-radius:14px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+@media print{nav,.no-print{display:none!important}body{background:#fff}main{padding:0}.carte{border-color:#999}}
+</style>
+</head>
+<body class="{{ theme }}">
+<div class="app">
+<nav aria-label="Navigation">
+<div class="logo"><span>GN</span>Gestion des notes</div>
+<div class="role">{{ role_label }}</div>
+{% for libelle, url, cle in menu %}<a href="{% url url %}"{% if cle == actif %} class="actif"{% endif %}>{{ libelle }}</a>{% endfor %}
+<form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
+</nav>
+<main>
+{% for message in messages %}<div class="message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+{% block contenu %}{% endblock %}
+</main>
+</div>
+</body>
+</html>

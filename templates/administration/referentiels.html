@@ -1,0 +1,17 @@
+{% extends 'layout.html' %}
+{% block titre %}Référentiels{% endblock %}
+{% block contenu %}
+<div class="entete">
+<div><h1>Référentiels</h1><p class="sous">{{ titre }}</p></div>
+<a class="bouton" href="{{ ajouter }}">+ Ajouter</a>
+</div>
+<div class="onglets">{% for k, t in onglets %}<a href="?onglet={{ k }}"{% if k == cle %} class="actif"{% endif %}>{{ t }}</a>{% endfor %}</div>
+<div class="carte"><table>
+<tr>{% for c in colonnes %}<th>{{ c }}</th>{% endfor %}<th>Action</th></tr>
+{% for r in rows %}
+<tr>{% for c in r.cellules %}<td>{{ c }}</td>{% endfor %}<td><a href="{{ r.modifier }}">Modifier</a></td></tr>
+{% empty %}<tr><td colspan="{{ colonnes|length|add:1 }}">Rien pour le moment.</td></tr>
+{% endfor %}
+</table></div>
+<p class="sous">L’ajout et la modification s’ouvrent dans le back-office Django.</p>
+{% endblock %}

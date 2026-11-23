@@ -1,0 +1,21 @@
+{% extends 'layout.html' %}
+{% block titre %}Mes évaluations{% endblock %}
+{% block contenu %}
+<div class="entete">
+<div><h1>Mes évaluations</h1><p class="sous">Saisissez les notes, puis soumettez-les à l’administration</p></div>
+<a class="bouton" href="{% url 'evaluation_nouvelle' %}">+ Nouvelle évaluation</a>
+</div>
+<div class="carte"><table>
+<tr><th>Matière</th><th>Classe</th><th>Type</th><th>Date</th><th>Barème</th><th>Coef.</th><th>Statut</th><th>Action</th></tr>
+{% for e in evaluations %}
+<tr>
+<td>{{ e.matiere.intitule }}</td><td>{{ e.matiere.classe }}</td><td>{{ e.type_evaluation }}</td>
+<td>{{ e.date_evaluation|date:"d/m/Y" }}</td><td>/{{ e.bareme|floatformat:"-2" }}</td><td>{{ e.coefficient|floatformat:"-2" }}</td>
+<td><span class="chip chip-{{ e.statut }}">{{ e.get_statut_display }}</span>{% if e.statut == 'brouillon' and e.motif_renvoi %} <span class="erreur">renvoyée</span>{% endif %}</td>
+<td><a class="bouton{% if e.statut != 'brouillon' %} second{% endif %}" href="{% url 'evaluation_saisie' e.pk %}">{% if e.statut == 'brouillon' %}Saisir les notes{% else %}Voir{% endif %}</a></td>
+</tr>
+{% empty %}
+<tr><td colspan="8">Aucune évaluation pour le moment. Créez-en une avec le bouton ci-dessus.</td></tr>
+{% endfor %}
+</table></div>
+{% endblock %}

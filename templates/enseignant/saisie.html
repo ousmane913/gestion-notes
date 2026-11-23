@@ -1,0 +1,35 @@
+{% extends 'layout.html' %}
+{% block titre %}Saisie des notes{% endblock %}
+{% block contenu %}
+<div class="entete">
+<div><h1>Saisie des notes</h1>
+<p class="sous">{{ evaluation.matiere.classe }} · {{ evaluation.matiere.intitule }} · {{ evaluation.type_evaluation }} du {{ evaluation.date_evaluation|date:"d/m/Y" }} · sur {{ evaluation.bareme|floatformat:"-2" }} · coefficient {{ evaluation.coefficient|floatformat:"-2" }}</p></div>
+<span class="chip chip-{{ evaluation.statut }}">{{ evaluation.get_statut_display }}</span>
+</div>
+{% if modifiable and evaluation.motif_renvoi %}<div class="message info">Renvoyée par l’administration : {{ evaluation.motif_renvoi }}</div>{% endif %}
+{% if not modifiable %}<div class="message info">Cette évaluation est « {{ evaluation.get_statut_display|lower }} » : la saisie est verrouillée.</div>{% endif %}
+<form method="post">{% csrf_token %}
+<div class="carte"><table>
+<tr><th>Matricule</th><th>Étudiant</th><th>Note</th><th>Présence</th></tr>
+{% for l in lignes %}
+<tr>
+<td>{{ l.etudiant.matricule }}</td><td>{{ l.etudiant.utilisateur.last_name }} {{ l.etudiant.utilisateur.first_name }}</td>
+{% if modifiable %}
+<td><input name="note_{{ l.etudiant.pk }}" value="{{ l.valeur }}" inputmode="decimal" placeholder="—" aria-label="Note de {{ l.etudiant.utilisateur }}"></td>
+<td><select name="presence_{{ l.etudiant.pk }}" aria-label="Présence de {{ l.etudiant.utilisateur }}"><option value="present">Présent</option><option value="absent"{% if l.absent %} selected{% endif %}>Absent</option></select></td>
+{% else %}
+<td>{% if l.note.valeur is not None %}{{ l.valeur }}{% else %}—{% endif %}</td>
+<td>{% if l.note.absence == 'aucune' %}Présent{% elif l.note %}<span class="chip chip-{{ l.note.absence }}">{{ l.note.get_absence_display }}</span>{% else %}—{% endif %}</td>
+{% endif %}
+</tr>
+{% endfor %}
+</table></div>
+<div class="actions" style="margin-top:20px">
+<a class="bouton second" href="{% url 'espace_enseignant' %}">Retour à la liste</a>
+{% if modifiable %}
+<button class="bouton second" type="submit" name="enregistrer">Enregistrer le brouillon</button>
+<button class="bouton" type="submit" name="soumettre" onclick="return confirm('Soumettre ces notes à l’administration ? La saisie sera verrouillée.')">Soumettre à l’administration</button>
+{% endif %}
+</div>
+</form>
+{% endblock %}

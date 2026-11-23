@@ -1,0 +1,28 @@
+{% extends 'layout.html' %}
+{% block titre %}Validation et publication{% endblock %}
+{% block contenu %}
+<div><h1>Validation et publication</h1><p class="sous">Statuez sur les absences, validez, puis publiez les notes</p></div>
+<div class="stats">
+<div class="stat s"><b>{{ compte.soumis }}</b>À valider</div>
+<div class="stat v"><b>{{ compte.valide }}</b>À publier</div>
+<div class="stat p"><b>{{ compte.publie }}</b>Publiées</div>
+<div class="stat b"><b>{{ compte.brouillon }}</b>Chez l’enseignant</div>
+</div>
+<div class="carte"><table>
+<tr><th>Matière</th><th>Classe</th><th>Évaluation</th><th>Statut</th><th>Action</th></tr>
+{% for e in evaluations %}
+<tr>
+<td>{{ e.matiere.intitule }}</td><td>{{ e.matiere.classe }}</td>
+<td>{{ e.type_evaluation }} du {{ e.date_evaluation|date:"d/m/Y" }}</td>
+<td><span class="chip chip-{{ e.statut }}">{{ e.get_statut_display }}</span>{% if e.a_statuer %} <span class="erreur">{{ e.a_statuer }} absence{{ e.a_statuer|pluralize }} à statuer</span>{% endif %}</td>
+<td>
+{% if e.statut == 'soumis' %}<a class="bouton" href="{% url 'evaluation_admin' e.pk %}">Examiner et valider</a>
+{% elif e.statut == 'valide' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="publier"><button class="bouton" type="submit">Publier</button></form>
+{% elif e.statut == 'publie' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="depublier"><button class="bouton second" type="submit">Dépublier</button></form> <a href="{% url 'evaluation_admin' e.pk %}">Détail</a>
+{% else %}<span class="sous">En attente de l’enseignant</span>{% endif %}
+</td>
+</tr>
+{% empty %}<tr><td colspan="5">Aucune évaluation.</td></tr>
+{% endfor %}
+</table></div>
+{% endblock %}
