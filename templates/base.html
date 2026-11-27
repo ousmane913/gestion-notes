@@ -1,15 +1,11 @@
 <!doctype html>
+{% load static %}
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block titre %}Gestion des notes{% endblock %}</title>
-<style>
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#111827;background:#EEF2FF}
-.carte{max-width:640px;margin:64px auto;background:#fff;border-radius:14px;padding:32px;box-shadow:0 2px 12px rgba(67,56,202,.12)}
-h1{margin:0 0 8px;color:#3730A3}
-button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#4338CA;color:#fff;font:inherit;font-weight:600;cursor:pointer}
-</style>
+<link rel="stylesheet" href="{% static 'css/base.css' %}?v=2">
 </head>
 <body>{% block contenu %}{% endblock %}</body>
 </html>

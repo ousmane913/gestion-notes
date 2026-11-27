@@ -10,43 +10,51 @@
 <p class="sous">{{ etudiant.classe }}{% if periode %} · {{ periode.libelle }} ({{ periode.annee_universitaire }}){% endif %} · {{ user }} · matricule {{ etudiant.matricule }}</p></div>
 <div class="actions no-print">
 {% if periodes|length > 1 %}<form method="get" class="en-ligne"><select name="periode" aria-label="Période" onchange="this.form.submit()">{% for p in periodes %}<option value="{{ p.pk }}"{% if p == periode %} selected{% endif %}>{{ p.libelle }} ({{ p.annee_universitaire }})</option>{% endfor %}</select></form>{% endif %}
-<button class="bouton second" type="button" onclick="window.print()">Imprimer / enregistrer en PDF</button>
+<button class="bouton second" type="button" data-print>Imprimer / enregistrer en PDF</button>
 </div>
 </div>
-<div class="carte"><table>
+<div class="carte table-cartes"><table>
+<thead>
 <tr><th>Matière</th><th>Coef.</th><th>Moyenne /20</th><th>Statut</th></tr>
+ </thead>
+<tbody>
 {% for l in releve.lignes %}
 <tr>
-<td>{{ l.matiere.intitule }}</td><td>{{ l.coefficient|floatformat:"-2" }}</td>
-<td>{% if l.moyenne is not None %}<b>{{ l.moyenne|floatformat:2 }}</b>{% else %}—{% endif %}</td>
-<td>{% if l.etat == 'complete' %}<span class="chip chip-publie">Moyenne complète</span>{% elif l.etat == 'provisoire' %}<span class="chip chip-soumis">Moyenne provisoire</span> <span class="sous">{{ l.nb_publiees }} évaluation{{ l.nb_publiees|pluralize }} sur {{ l.nb_evaluations }} publiée{{ l.nb_publiees|pluralize }}</span>{% else %}<span class="chip">En attente de publication</span>{% endif %}</td>
+<td data-label="Matière">{{ l.matiere.intitule }}</td><td data-label="Coefficient">{{ l.coefficient|floatformat:"-2" }}</td>
+<td data-label="Moyenne /20">{% if l.moyenne is not None %}<b>{{ l.moyenne|floatformat:2 }}</b>{% else %}—{% endif %}</td>
+<td data-label="Publication">{% if l.etat == 'complete' %}<span class="chip chip-publie">Moyenne complète</span>{% elif l.etat == 'provisoire' %}<span class="chip chip-soumis">Moyenne provisoire</span> <span class="sous">{{ l.nb_publiees }} évaluation{{ l.nb_publiees|pluralize }} sur {{ l.nb_evaluations }} publiée{{ l.nb_publiees|pluralize }}</span>{% else %}<span class="chip">En attente de publication</span>{% endif %}</td>
 </tr>
-{% empty %}<tr><td colspan="4">Aucune matière pour cette période.</td></tr>
+{% empty %}<tr class="empty-row"><td colspan="4">Aucune matière pour cette période.</td></tr>
 {% endfor %}
+</tbody>
 </table></div>
-<div class="panneau" style="background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;border:0">
-<div><div style="font-size:15px">Moyenne générale (notes publiées)</div>
-{% if total %}<div style="font-size:13px;opacity:.9">Calculée sur {{ publiees }} matière{{ publiees|pluralize }} sur {{ total }}</div>{% endif %}</div>
-<div style="font-size:32px;font-weight:700">{% if releve.moyenne_generale is not None %}{{ releve.moyenne_generale|floatformat:2 }} / 20{% else %}—{% endif %}</div>
+<div class="panneau panneau-moyenne">
+<div><div>Moyenne générale (notes publiées)</div>
+{% if total %}<div class="sous">Calculée sur {{ publiees }} matière{{ publiees|pluralize }} sur {{ total }}</div>{% endif %}</div>
+<div class="valeur-moyenne">{% if releve.moyenne_generale is not None %}{{ releve.moyenne_generale|floatformat:2 }} / 20{% else %}—{% endif %}</div>
 </div>
 {% if rang_texte %}
-<div class="panneau" style="border-left:6px solid var(--ac)">
-<div><div style="font-size:15px;font-weight:600;color:var(--dk)">Rang dans la classe</div>
-<div class="sous" style="margin:2px 0 0">Effectif de la classe : {{ effectif }}{% if not tout_complet %} · rang provisoire, toutes les évaluations ne sont pas encore publiées{% endif %}</div></div>
-<div style="font-size:32px;font-weight:700;color:var(--dk)">{{ rang_texte }} <span style="font-size:18px;font-weight:600">sur {{ effectif }}</span></div>
+<div class="panneau panneau-rang">
+<div><div class="rang-titre">Rang dans la classe</div>
+<div class="sous">Effectif de la classe : {{ effectif }}{% if not tout_complet %} · rang provisoire, toutes les évaluations ne sont pas encore publiées{% endif %}</div></div>
+<div class="valeur-rang">{{ rang_texte }} <span style="font-size:18px;font-weight:600">sur {{ effectif }}</span></div>
 </div>
 {% elif rang %}
 <div class="message info">Le rang sera affiché dès que l’effectif de la classe aura été renseigné par l’administration.</div>
 {% endif %}
 {% if details %}
-<h2 style="margin:8px 0 0;font-size:20px;color:var(--dk)">Détail des notes publiées</h2>
-<div class="carte"><table>
+<h2 class="detail-titre">Détail des notes publiées</h2>
+<div class="carte table-cartes"><table>
+<thead>
 <tr><th>Matière</th><th>Évaluation</th><th>Date</th><th>Note</th><th>Coef.</th></tr>
+ </thead>
+<tbody>
 {% for d in details %}
-<tr><td>{{ d.matiere }}</td><td>{{ d.type }}</td><td>{{ d.date|date:"d/m/Y" }}</td>
-<td>{% if d.absence %}<span class="chip chip-{% if 'injustifié' in d.valeur %}injustifiee{% else %}justifiee{% endif %}">{{ d.valeur }}</span>{% else %}{{ d.valeur }}{% endif %}</td>
-<td>{{ d.coefficient|floatformat:"-2" }}</td></tr>
+<tr><td data-label="Matière">{{ d.matiere }}</td><td data-label="Évaluation">{{ d.type }}</td><td data-label="Date">{{ d.date|date:"d/m/Y" }}</td>
+<td data-label="Note">{% if d.absence %}<span class="chip chip-{% if 'injustifié' in d.valeur %}injustifiee{% else %}justifiee{% endif %}">{{ d.valeur }}</span>{% else %}{{ d.valeur }}{% endif %}</td>
+<td data-label="Coefficient">{{ d.coefficient|floatformat:"-2" }}</td></tr>
 {% endfor %}
+</tbody>
 </table></div>
 {% endif %}
 <p class="sous">Une note apparaît ici une fois validée puis publiée par l’administration.</p>

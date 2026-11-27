@@ -1,9 +1,11 @@
 {% extends 'base.html' %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block contenu %}
-<div class="carte">
+<main class="connexion-page">
+<div class="connexion-carte">
 <h1>{{ titre }}</h1>
 <p>Bonjour {{ user }}. Les écrans de cet espace seront ajoutés à l'étape suivante (voir les maquettes).</p>
 <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
 </div>
+</main>
 {% endblock %}

@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -18,9 +20,28 @@ def _charger_env():
 
 _charger_env()
 
-SECRET_KEY = os.environ.get('SECRET_KEY', 'cle-de-developpement-a-changer')
-DEBUG = os.environ.get('DEBUG', '1') == '1'
-ALLOWED_HOSTS = [h for h in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h]
+def _env_bool(cle, defaut=False):
+    valeur = os.environ.get(cle)
+    if valeur is None:
+        return defaut
+    return valeur.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_liste(cle, defaut=''):
+    return [valeur.strip() for valeur in os.environ.get(cle, defaut).split(',') if valeur.strip()]
+
+
+DEBUG = _env_bool('DEBUG', True)
+SECRET_KEY = os.environ.get('SECRET_KEY', '').strip()
+if not SECRET_KEY or SECRET_KEY in ('changez-moi', 'cle-de-developpement-a-changer'):
+    if not DEBUG:
+        raise ImproperlyConfigured(
+            'SECRET_KEY doit être défini avec une valeur secrète lorsque DEBUG=0.'
+        )
+    SECRET_KEY = 'cle-de-developpement-a-changer'
+
+ALLOWED_HOSTS = _env_liste('ALLOWED_HOSTS', 'localhost,127.0.0.1')
+CSRF_TRUSTED_ORIGINS = _env_liste('CSRF_TRUSTED_ORIGINS')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -90,4 +111,16 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', True)
+    SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool('SECURE_HSTS_INCLUDE_SUBDOMAINS', True)
+    SECURE_HSTS_PRELOAD = _env_bool('SECURE_HSTS_PRELOAD', True)
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_BROWSER_XSS_FILTER = True
+    X_FRAME_OPTIONS = 'DENY'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True

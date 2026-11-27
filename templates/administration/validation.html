@@ -17,8 +17,8 @@
 <td><span class="chip chip-{{ e.statut }}">{{ e.get_statut_display }}</span>{% if e.a_statuer %} <span class="erreur">{{ e.a_statuer }} absence{{ e.a_statuer|pluralize }} à statuer</span>{% endif %}</td>
 <td>
 {% if e.statut == 'soumis' %}<a class="bouton" href="{% url 'evaluation_admin' e.pk %}">Examiner et valider</a>
-{% elif e.statut == 'valide' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="publier"><button class="bouton" type="submit">Publier</button></form>
-{% elif e.statut == 'publie' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne">{% csrf_token %}<input type="hidden" name="action" value="depublier"><button class="bouton second" type="submit">Dépublier</button></form> <a href="{% url 'evaluation_admin' e.pk %}">Détail</a>
+{% elif e.statut == 'valide' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne" data-confirmer="Publier cette évaluation ? Les étudiants pourront voir ses notes.">{% csrf_token %}<input type="hidden" name="action" value="publier"><button class="bouton" type="submit">Publier</button></form>
+{% elif e.statut == 'publie' %}<form method="post" action="{% url 'evaluation_admin' e.pk %}" class="en-ligne" data-confirmer="Dépublier cette évaluation ? Les étudiants n’y auront plus accès.">{% csrf_token %}<input type="hidden" name="action" value="depublier"><button class="bouton second" type="submit">Dépublier</button></form> <a href="{% url 'evaluation_admin' e.pk %}">Détail</a>
 {% else %}<span class="sous">En attente de l’enseignant</span>{% endif %}
 </td>
 </tr>

@@ -1,14 +1,24 @@
 {% extends 'base.html' %}
 {% block titre %}Connexion{% endblock %}
 {% block contenu %}
-<div class="carte">
-<h1>Connexion</h1>
-<p>Identifiant ou matricule, puis mot de passe.</p>
-<form method="post">{% csrf_token %}
-{% if form.errors %}<p style="color:#9F1239;font-weight:600">Identifiant ou mot de passe incorrect.</p>{% endif %}
-<p><label>Identifiant ou matricule<br><input name="username" autofocus required style="height:44px;width:100%;box-sizing:border-box;padding:0 12px;border:1px solid #B8C0D0;border-radius:8px"></label></p>
-<p><label>Mot de passe<br><input type="password" name="password" required style="height:44px;width:100%;box-sizing:border-box;padding:0 12px;border:1px solid #B8C0D0;border-radius:8px"></label></p>
-<button type="submit">Se connecter</button>
-</form>
+<main class="connexion-page">
+<section class="connexion-carte" aria-labelledby="titre-connexion">
+<div class="connexion-marque"><span>GN</span><strong>Gestion des notes</strong></div>
+<div class="connexion-titre">
+<p class="eyebrow">Bienvenue</p>
+<h1 id="titre-connexion">Connexion</h1>
+<p>Accédez à votre espace personnel.</p>
 </div>
+<form method="post" class="connexion-form">{% csrf_token %}
+{% if form.errors %}<p class="erreur formulaire-erreur" role="alert">Identifiant ou mot de passe incorrect.</p>{% endif %}
+<label>Identifiant ou matricule
+<input name="username" autocomplete="username" autofocus required>
+</label>
+<label>Mot de passe
+<input type="password" name="password" autocomplete="current-password" required>
+</label>
+<button type="submit">Se connecter <span aria-hidden="true">→</span></button>
+</form>
+</section>
+</main>
 {% endblock %}

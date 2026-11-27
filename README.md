@@ -48,6 +48,21 @@ Copiez le fichier de configuration puis renseignez `DB_USER` et `DB_PASSWORD` :
 Le fichier `.env` ne doit jamais être publié (il est déjà dans `.gitignore`).
 Pour un essai rapide sans MySQL, mettez `DB_ENGINE=sqlite` dans `.env`.
 
+### Configuration de sécurité
+
+Pour le développement, `DEBUG=1` est accepté avec une clé locale automatique.
+
+Avant toute mise en production :
+
+1. Générez une clé unique :
+
+       python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+
+2. Placez cette valeur dans `SECRET_KEY` du fichier `.env`.
+3. Configurez `DEBUG=0`, `ALLOWED_HOSTS` avec les noms de domaine réels et
+   `CSRF_TRUSTED_ORIGINS` avec les URL HTTPS autorisées.
+4. Conservez `SECURE_SSL_REDIRECT=1` lorsque Django est directement servi derrière HTTPS.
+
 ## 3. Créer les tables et charger les données de test
 
     python manage.py migrate
@@ -118,6 +133,9 @@ Un étudiant ne voit une note qu'une fois son évaluation **publiée**. Sur le r
 - `comptes/` : modèle `Utilisateur` (rôles), connexion, redirection par rôle, contrôle d'accès côté serveur.
 - `scolarite/` : périodes, filières, classes, étudiants, enseignants, matières, affectations.
 - `notes/` : types d'évaluation, évaluations, notes, journal ; `services.py` (cycle de statuts) et `calculs.py` (moyennes).
+- `templates/` : modèles HTML Django communs et propres à chaque espace.
+- `static/` : feuilles CSS et scripts JavaScript du site web.
+- `mobile_app/` : application Flutter Android/iOS, connectée au backend via `/api/mobile/`.
 - Les noms de tables et de colonnes suivent le script SQL du dossier de conception.
 
 ## 7. Dépannage
@@ -126,3 +144,26 @@ Un étudiant ne voit une note qu'une fois son évaluation **publiée**. Sur le r
 - `Unknown database 'gestion_notes'` : la base n'est pas créée (étape 2).
 - `Can't connect to MySQL server` : le service MySQL n'est pas démarré (XAMPP, WAMP ou service Windows).
 - Ne changez pas `AUTH_USER_MODEL` après la première migration : il faudrait recréer la base.
+
+## 8. Application Flutter
+
+L'application mobile se trouve dans `mobile_app/`. Elle couvre les espaces étudiant (relevé),
+enseignant (création et saisie) et administration (validation, publication et journal).
+
+Pour un émulateur Android, l'URL API par défaut (`http://10.0.2.2:8000/api/mobile`) vise le PC hôte.
+Ajoutez `10.0.2.2` à `ALLOWED_HOSTS` et lancez Django avec :
+
+    python manage.py runserver 0.0.0.0:8000
+
+Depuis `mobile_app/`, démarrez l'app :
+
+    flutter pub get
+    flutter run
+
+Pour un téléphone connecté au même Wi-Fi, utilisez l'adresse IPv4 du PC :
+
+    flutter run --dart-define=API_BASE_URL=http://ADRESSE_IPV4_DU_PC:8000/api/mobile
+
+Ajoutez cette adresse à `ALLOWED_HOSTS` et autorisez le port 8000 sur le réseau privé si le
+pare-feu le demande. Le trafic HTTP est autorisé uniquement pour la configuration Android de
+debug ; une version publiée doit utiliser HTTPS.
