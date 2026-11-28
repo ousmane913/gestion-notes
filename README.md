@@ -35,7 +35,7 @@ Pour le quitter : `deactivate`.
 
 En local, MySQL est utilisé par défaut. Pour un essai rapide sans MySQL,
 mettez `DB_ENGINE=sqlite` dans `.env`. En production, `DATABASE_URL` permet
-d'utiliser une URL de connexion MySQL hébergée.
+d'utiliser une URL de connexion PostgreSQL ou MySQL hébergée.
 
 Créez la base (adaptez l'utilisateur) :
 
@@ -49,9 +49,9 @@ Copiez le fichier de configuration puis renseignez `DB_USER` et `DB_PASSWORD` :
 | Linux ou macOS | `cp .env.example .env` |
 
 Le fichier `.env` ne doit jamais être publié (il est déjà dans `.gitignore`).
-Pour MySQL hébergé, renseignez `DATABASE_URL` avec l'URL de connexion privée
-fournie par l'hébergeur. Lorsqu'elle est définie, elle prend priorité sur
-`DB_ENGINE` et les paramètres `DB_*`.
+Pour PostgreSQL ou MySQL hébergé, renseignez `DATABASE_URL` avec l'URL de
+connexion privée fournie par l'hébergeur. Lorsqu'elle est définie, elle prend
+priorité sur `DB_ENGINE` et les paramètres `DB_*`.
 
 ### Configuration de sécurité
 
@@ -173,38 +173,42 @@ Ajoutez cette adresse à `ALLOWED_HOSTS` et autorisez le port 8000 sur le résea
 pare-feu le demande. Le trafic HTTP est autorisé uniquement pour la configuration Android de
 debug ; une version publiée doit utiliser HTTPS.
 
-## 9. Déployer Django sur Railway
+## 9. Déployer une démo sur Render
 
-Le site Django et l'API mobile peuvent être déployés ensemble. Le dépôt est
-préparé pour Railway et MySQL :
+Le site Django et l'API mobile peuvent être déployés ensemble. Le dépôt prend
+en charge PostgreSQL via `DATABASE_URL` et peut être testé sur les offres
+gratuites de Render :
 
-1. Créez un projet Railway, ajoutez une base MySQL et un service depuis le
-   dépôt GitHub. Placez les deux services dans le même projet.
-2. Dans les variables du service Django, reliez `DATABASE_URL` à la variable
-   `MYSQL_URL` du service MySQL (par exemple
-   `${{MySQL.MYSQL_URL}}`, en adaptant le nom du service).
-3. Configurez la commande de build `bash build.sh` et la commande de démarrage :
+1. Créez une base **PostgreSQL Free** et un service Web **Free** Render dans
+   la même région. Reliez le service Web au dépôt GitHub et à la branche `main`.
+2. Configurez la commande de build `bash build.sh` et la commande de démarrage :
 
        gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
 
-4. Dans les variables d'environnement du service Django, définissez aussi :
+3. Dans les variables d'environnement du service Web, définissez :
+   - `DATABASE_URL` : URL interne de la base PostgreSQL Render ;
    - `SECRET_KEY` : une clé Django secrète et unique ;
    - `DEBUG=0` ;
    - `SECURE_SSL_REDIRECT=1` ;
-   - `ALLOWED_HOSTS` : le domaine public attribué au service Railway ;
+   - `ALLOWED_HOSTS` : le domaine public attribué au service Render ;
    - `CSRF_TRUSTED_ORIGINS` : l'origine HTTPS du domaine, par exemple
-     `https://gestion-notes.up.railway.app`.
-5. Générez un domaine public dans les paramètres réseau du service, puis
-   attendez la fin du déploiement. Créez un compte administrateur avec
-   `python manage.py createsuperuser` dans le terminal du service.
+     `https://gestion-notes.onrender.com`.
+4. Attendez la fin du déploiement et utilisez le domaine HTTPS généré par Render
+   pour le site et l'API. Les données de démonstration peuvent être chargées
+   depuis un poste local avec l'URL externe de la base dans `DATABASE_URL`.
 
-Ne lancez pas `charger_donnees_test` en production : cette commande insère des
-comptes et données de démonstration. La compilation de l'APK devra ensuite
-utiliser l'URL publique HTTPS :
+Cette configuration gratuite est réservée aux essais : le service Web s'endort
+après une période d'inactivité, et la base gratuite expire après 30 jours.
+Render ne fournit pas de sauvegardes sur ce forfait; après expiration, la base
+est récupérable pendant 14 jours uniquement en passant à un forfait payant,
+puis elle est supprimée. Utilisez exclusivement des données fictives et
+n'exécutez pas `charger_donnees_test` sur une base contenant des données réelles.
+Pour continuer le test après 30 jours, migrez vers un hébergement payant avant
+l'expiration.
+
+La compilation de l'APK devra utiliser l'URL publique HTTPS :
 
     flutter build apk --release --dart-define=API_BASE_URL=https://VOTRE-DOMAINE/api/mobile
 
 L'APK debug ne doit pas être distribuée comme version publiée. Une publication
-Play Store nécessite également une signature Android de production. Vérifiez
-les tarifs et activez les sauvegardes de la base avant d'y enregistrer de
-vraies notes.
+Play Store nécessite également une signature Android de production.

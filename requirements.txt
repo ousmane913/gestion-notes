@@ -2,5 +2,6 @@ Django>=5.1,<5.3
 PyMySQL>=1.1
 cryptography>=42
 dj-database-url>=2.2,<3
+psycopg[binary]>=3.2,<4
 gunicorn>=23,<24
 whitenoise>=6.8,<7
