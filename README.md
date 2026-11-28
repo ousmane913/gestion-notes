@@ -1,10 +1,9 @@
 # Gestion des notes : version Django
 
 Projet de gestion des notes d'un établissement (enseignants, administration, étudiants).
-Cette version contient : le projet configuré, les modèles et migrations (MySQL), la logique métier
-(cycle brouillon > soumis > validé > publié, absences, moyennes), l'administration Django,
-la connexion avec redirection par rôle, un jeu de données de test et 36 tests automatiques.
-Les écrans enseignant, administration et étudiant sont l'étape suivante (voir les maquettes).
+Le projet inclut un site Django, une API mobile authentifiée, une application Flutter
+pour Android/iOS, les modèles et migrations MySQL, et les espaces enseignant,
+administration et étudiant.
 
 ## 1. Installation
 
@@ -32,7 +31,11 @@ Pour le quitter : `deactivate`.
 
     pip install -r requirements.txt
 
-## 2. Base de données MySQL
+## 2. Base de données
+
+En local, MySQL est utilisé par défaut. Pour un essai rapide sans MySQL,
+mettez `DB_ENGINE=sqlite` dans `.env`. En production, `DATABASE_URL` permet
+d'utiliser une URL de connexion MySQL hébergée.
 
 Créez la base (adaptez l'utilisateur) :
 
@@ -46,7 +49,9 @@ Copiez le fichier de configuration puis renseignez `DB_USER` et `DB_PASSWORD` :
 | Linux ou macOS | `cp .env.example .env` |
 
 Le fichier `.env` ne doit jamais être publié (il est déjà dans `.gitignore`).
-Pour un essai rapide sans MySQL, mettez `DB_ENGINE=sqlite` dans `.env`.
+Pour MySQL hébergé, renseignez `DATABASE_URL` avec l'URL de connexion privée
+fournie par l'hébergeur. Lorsqu'elle est définie, elle prend priorité sur
+`DB_ENGINE` et les paramètres `DB_*`.
 
 ### Configuration de sécurité
 
@@ -167,3 +172,39 @@ Pour un téléphone connecté au même Wi-Fi, utilisez l'adresse IPv4 du PC :
 Ajoutez cette adresse à `ALLOWED_HOSTS` et autorisez le port 8000 sur le réseau privé si le
 pare-feu le demande. Le trafic HTTP est autorisé uniquement pour la configuration Android de
 debug ; une version publiée doit utiliser HTTPS.
+
+## 9. Déployer Django sur Railway
+
+Le site Django et l'API mobile peuvent être déployés ensemble. Le dépôt est
+préparé pour Railway et MySQL :
+
+1. Créez un projet Railway, ajoutez une base MySQL et un service depuis le
+   dépôt GitHub. Placez les deux services dans le même projet.
+2. Dans les variables du service Django, reliez `DATABASE_URL` à la variable
+   `MYSQL_URL` du service MySQL (par exemple
+   `${{MySQL.MYSQL_URL}}`, en adaptant le nom du service).
+3. Configurez la commande de build `bash build.sh` et la commande de démarrage :
+
+       gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+
+4. Dans les variables d'environnement du service Django, définissez aussi :
+   - `SECRET_KEY` : une clé Django secrète et unique ;
+   - `DEBUG=0` ;
+   - `SECURE_SSL_REDIRECT=1` ;
+   - `ALLOWED_HOSTS` : le domaine public attribué au service Railway ;
+   - `CSRF_TRUSTED_ORIGINS` : l'origine HTTPS du domaine, par exemple
+     `https://gestion-notes.up.railway.app`.
+5. Générez un domaine public dans les paramètres réseau du service, puis
+   attendez la fin du déploiement. Créez un compte administrateur avec
+   `python manage.py createsuperuser` dans le terminal du service.
+
+Ne lancez pas `charger_donnees_test` en production : cette commande insère des
+comptes et données de démonstration. La compilation de l'APK devra ensuite
+utiliser l'URL publique HTTPS :
+
+    flutter build apk --release --dart-define=API_BASE_URL=https://VOTRE-DOMAINE/api/mobile
+
+L'APK debug ne doit pas être distribuée comme version publiée. Une publication
+Play Store nécessite également une signature Android de production. Vérifiez
+les tarifs et activez les sauvegardes de la base avant d'y enregistrer de
+vraies notes.
