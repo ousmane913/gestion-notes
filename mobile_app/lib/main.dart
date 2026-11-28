@@ -75,29 +75,43 @@ class _GestionNotesAppState extends State<GestionNotesApp> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5146B8),
-          surface: const Color(0xFFFAF9FF),
-        ).copyWith(secondary: const Color(0xFF07877C)),
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: const Color(0xFF5146B8),
+              surface: Colors.white,
+            ).copyWith(
+              primary: const Color(0xFF5146B8),
+              secondary: const Color(0xFF07877C),
+              surface: Colors.white,
+              onSurface: const Color(0xFF202238),
+            ),
         scaffoldBackgroundColor: const Color(0xFFF5F6FB),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF5F6FB),
+          backgroundColor: Colors.white,
+          foregroundColor: Color(0xFF202238),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
+          titleTextStyle: TextStyle(
+            color: Color(0xFF202238),
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+          shape: Border(bottom: BorderSide(color: Color(0xFFE9EAF1))),
         ),
         cardTheme: CardThemeData(
           color: Colors.white,
-          elevation: 0,
+          elevation: 1,
+          shadowColor: Color(0x140E1B4D),
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
-            side: const BorderSide(color: Color(0xFFE7E8F0)),
+            side: const BorderSide(color: Color(0xFFE9EAF1)),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: Colors.white,
+          fillColor: Color(0xFFFCFCFE),
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 17,
@@ -136,6 +150,14 @@ class _GestionNotesAppState extends State<GestionNotesApp> {
           backgroundColor: Colors.white,
           indicatorColor: const Color(0xFFE9E6FF),
           elevation: 0,
+          height: 72,
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF292A3B),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       home: _restoring

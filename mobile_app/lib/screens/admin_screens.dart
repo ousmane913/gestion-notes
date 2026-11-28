@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
+import '../widgets/app_page_header.dart';
 
 class AdminEvaluationsScreen extends StatefulWidget {
   const AdminEvaluationsScreen({super.key, required this.api});
@@ -58,17 +59,13 @@ class _AdminEvaluationsScreenState extends State<AdminEvaluationsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'Vue d’ensemble',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+              const AppPageHeader(
+                eyebrow: 'ADMINISTRATION',
+                title: 'Vue d’ensemble',
+                subtitle: 'Suivez validation et publication.',
+                icon: Icons.admin_panel_settings_rounded,
               ),
-              const SizedBox(height: 3),
-              Text(
-                'Suivez le cycle de validation et de publication.',
-                style: TextStyle(color: Colors.blueGrey.shade600),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
@@ -522,12 +519,13 @@ class _AdminJournalScreenState extends State<AdminJournalScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
-                'Journal des opérations',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+              const AppPageHeader(
+                eyebrow: 'ACTIVITÉ',
+                title: 'Journal des opérations',
+                subtitle: 'Historique des actions administratives.',
+                icon: Icons.history_rounded,
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
               if (entries.isEmpty)
                 const _InfoAdmin('Aucune opération enregistrée.')
               else

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
+import '../widgets/app_page_header.dart';
 
 class StudentReportScreen extends StatefulWidget {
   const StudentReportScreen({super.key, required this.api});
@@ -70,47 +71,11 @@ class _StudentReportScreenState extends State<StudentReportScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 25,
-                        backgroundColor: Theme.of(context)
-                            .colorScheme
-                            .primaryContainer,
-                        child: Icon(
-                          Icons.person_rounded,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              student['name'] as String? ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${student['classroom']} · ${student['matricule']}',
-                              style: TextStyle(
-                                color: Colors.blueGrey.shade600,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              AppPageHeader(
+                eyebrow: 'ESPACE ÉTUDIANT',
+                title: student['name'] as String? ?? 'Mon espace',
+                subtitle: '${student['classroom']} · ${student['matricule']}',
+                icon: Icons.school_rounded,
               ),
               if (periods.isNotEmpty) ...[
                 const SizedBox(height: 16),

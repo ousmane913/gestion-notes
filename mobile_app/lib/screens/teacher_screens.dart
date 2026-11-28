@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../api_client.dart';
+import '../widgets/app_page_header.dart';
 
 class TeacherEvaluationsScreen extends StatefulWidget {
   const TeacherEvaluationsScreen({super.key, required this.api});
@@ -79,51 +80,11 @@ class _TeacherEvaluationsScreenState extends State<TeacherEvaluationsScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
-                Card(
-                  color: const Color(0xFFEDEBFF),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'MON ESPACE',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  fontSize: 11,
-                                  letterSpacing: 1.1,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                'Mes évaluations',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Créez une évaluation et saisissez les notes.',
-                                style: TextStyle(
-                                  color: Colors.blueGrey.shade700,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Icon(
-                          Icons.assignment_turned_in_rounded,
-                          size: 34,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  ),
+                const AppPageHeader(
+                  eyebrow: 'ESPACE ENSEIGNANT',
+                  title: 'Mes évaluations',
+                  subtitle: 'Créez une évaluation et saisissez les notes.',
+                  icon: Icons.assignment_turned_in_rounded,
                 ),
                 const SizedBox(height: 16),
                 if (evaluations.isEmpty)
