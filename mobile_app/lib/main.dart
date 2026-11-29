@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'api_client.dart';
 import 'screens/admin_screens.dart';
+import 'screens/admin_management_screen.dart';
 import 'screens/student_report_screen.dart';
 import 'screens/teacher_screens.dart';
 
@@ -444,9 +445,11 @@ class _RoleShellState extends State<RoleShell> {
     } else if (role == 'enseignant') {
       body = TeacherEvaluationsScreen(api: widget.api);
     } else if (isAdmin) {
-      body = _adminTab == 0
-          ? AdminEvaluationsScreen(api: widget.api)
-          : AdminJournalScreen(api: widget.api);
+      body = switch (_adminTab) {
+        0 => AdminEvaluationsScreen(api: widget.api),
+        1 => AdminManagementScreen(api: widget.api),
+        _ => AdminJournalScreen(api: widget.api),
+      };
     } else {
       body = const Center(child: Text('Rôle utilisateur non reconnu.'));
     }
@@ -507,6 +510,11 @@ class _RoleShellState extends State<RoleShell> {
                   icon: Icon(Icons.fact_check_outlined),
                   selectedIcon: Icon(Icons.fact_check),
                   label: 'Validations',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.storage_outlined),
+                  selectedIcon: Icon(Icons.storage),
+                  label: 'Données',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.history),

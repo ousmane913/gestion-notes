@@ -5,14 +5,16 @@ from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.core import signing
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Count, Q
 from django.http import Http404, JsonResponse
-from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
-from scolarite.models import Affectation, Etudiant, Matiere, Periode
+from scolarite.models import Affectation, Classe, Enseignant, Etudiant, Filiere, Matiere, Periode
 
 from . import calculs, services
 from .models import Evaluation, Journal, Note, TypeEvaluation
@@ -452,3 +454,319 @@ def journal_admin_mobile(request):
         'old_value': entree.ancienne_valeur or '',
         'new_value': entree.nouvelle_valeur or '',
     } for entree in entrees]})
+
+
+def _admin_ressources():
+    affectations = Affectation.objects.select_related(
+        'enseignant__utilisateur', 'matiere__classe', 'matiere__periode')
+    return {
+        'programs': [{
+            'id': filiere.pk,
+            'name': filiere.nom,
+            'class_count': filiere.mobile_class_count,
+        } for filiere in Filiere.objects.annotate(
+            mobile_class_count=Count('classes')).order_by('nom')],
+        'classes': [{
+            'id': classe.pk,
+            'name': classe.nom,
+            'program_id': classe.filiere_id,
+            'program_name': classe.filiere.nom,
+            'headcount': classe.effectif,
+            'enrolled_count': classe.mobile_enrolled_count,
+        } for classe in Classe.objects.select_related('filiere').annotate(
+            mobile_enrolled_count=Count('etudiants')).order_by('nom')],
+        'periods': [{
+            'id': periode.pk,
+            'label': periode.libelle,
+            'academic_year': periode.annee_universitaire,
+            'start_date': periode.date_debut.isoformat(),
+            'end_date': periode.date_fin.isoformat(),
+        } for periode in Periode.objects.order_by('-annee_universitaire', 'date_debut')],
+        'subjects': [{
+            'id': matiere.pk,
+            'title': matiere.intitule,
+            'coefficient': str(matiere.coefficient),
+            'class_id': matiere.classe_id,
+            'class_name': matiere.classe.nom,
+            'period_id': matiere.periode_id,
+            'period_label': matiere.periode.libelle,
+            'teacher_ids': [affectation.enseignant_id
+                            for affectation in matiere.affectations.all()],
+            'teacher_names': [str(affectation.enseignant)
+                              for affectation in matiere.affectations.all()],
+        } for matiere in Matiere.objects.select_related(
+            'classe', 'periode').prefetch_related(
+                'affectations__enseignant__utilisateur').order_by('intitule')],
+        'teachers': [{
+            'id': enseignant.pk,
+            'user_id': enseignant.utilisateur_id,
+            'username': enseignant.utilisateur.get_username(),
+            'name': str(enseignant.utilisateur),
+            'email': enseignant.utilisateur.email,
+            'active': enseignant.utilisateur.is_active,
+            'assignment_count': enseignant.mobile_assignment_count,
+        } for enseignant in Enseignant.objects.select_related(
+            'utilisateur').annotate(mobile_assignment_count=Count(
+                'affectations')).order_by('utilisateur__last_name', 'utilisateur__first_name')],
+        'students': [{
+            'id': etudiant.pk,
+            'user_id': etudiant.utilisateur_id,
+            'username': etudiant.utilisateur.get_username(),
+            'name': str(etudiant.utilisateur),
+            'email': etudiant.utilisateur.email,
+            'active': etudiant.utilisateur.is_active,
+            'matricule': etudiant.matricule,
+            'class_id': etudiant.classe_id,
+            'class_name': etudiant.classe.nom,
+            'program_name': etudiant.classe.filiere.nom,
+        } for etudiant in Etudiant.objects.select_related(
+            'utilisateur', 'classe__filiere').order_by(
+                'utilisateur__last_name', 'utilisateur__first_name')],
+        'assignments': [{
+            'id': affectation.pk,
+            'teacher_id': affectation.enseignant_id,
+            'teacher_name': str(affectation.enseignant),
+            'subject_id': affectation.matiere_id,
+            'subject_name': affectation.matiere.intitule,
+            'class_name': affectation.matiere.classe.nom,
+            'period_label': affectation.matiere.periode.libelle,
+        } for affectation in affectations.order_by(
+            'enseignant__utilisateur__last_name',
+            'matiere__classe__nom', 'matiere__intitule')],
+        'evaluation_types': [{
+            'id': item.pk,
+            'label': item.libelle,
+        } for item in TypeEvaluation.objects.order_by('libelle')],
+    }
+
+
+@mobile_api('admin')
+def donnees_admin_mobile(request):
+    if request.method != 'GET':
+        return _erreur('Méthode non autorisée.', 405)
+    return JsonResponse({'resources': _admin_ressources()})
+
+
+def _admin_texte(corps, cle, libelle, obligatoire=True):
+    valeur = corps.get(cle)
+    if not isinstance(valeur, str):
+        if not obligatoire and valeur is None:
+            return None
+        raise ValueError(f'Le champ {libelle} est invalide.')
+    valeur = valeur.strip()
+    if obligatoire and not valeur:
+        raise ValueError(f'Le champ {libelle} est obligatoire.')
+    return valeur or None
+
+
+def _admin_entier(corps, cle, libelle, obligatoire=True):
+    valeur = corps.get(cle)
+    if valeur in (None, '') and not obligatoire:
+        return None
+    try:
+        entier = int(valeur)
+    except (TypeError, ValueError):
+        raise ValueError(f'Le champ {libelle} doit être un nombre entier.')
+    if entier < 1:
+        raise ValueError(f'Le champ {libelle} doit être supérieur à zéro.')
+    return entier
+
+
+def _admin_decimal(corps, cle, libelle):
+    try:
+        valeur = Decimal(str(corps.get(cle)))
+    except (InvalidOperation, TypeError, ValueError):
+        raise ValueError(f'Le champ {libelle} doit être un nombre valide.')
+    if not valeur.is_finite() or valeur <= 0:
+        raise ValueError(f'Le champ {libelle} doit être supérieur à zéro.')
+    return valeur
+
+
+def _admin_date(corps, cle, libelle):
+    try:
+        return date.fromisoformat(str(corps.get(cle)))
+    except (TypeError, ValueError):
+        raise ValueError(f'Le champ {libelle} doit être une date valide.')
+
+
+def _admin_modele(model, pk, label):
+    try:
+        return model.objects.get(pk=pk)
+    except model.DoesNotExist:
+        raise ValueError(f'{label} introuvable.')
+
+
+def _admin_erreur_validation(erreur):
+    if hasattr(erreur, 'message_dict'):
+        return ' '.join(
+            f'{champ}: {", ".join(messages)}'
+            for champ, messages in erreur.message_dict.items())
+    return ' '.join(erreur.messages)
+
+
+def _admin_personne(corps, role, profil=None):
+    Utilisateur = get_user_model()
+    donnees = {
+        'first_name': _admin_texte(corps, 'first_name', 'prénom'),
+        'last_name': _admin_texte(corps, 'last_name', 'nom'),
+        'email': _admin_texte(corps, 'email', 'e-mail'),
+    }
+    if profil is None:
+        username = _admin_texte(
+            corps, 'username', 'identifiant',
+            obligatoire=role != Utilisateur.ETUDIANT)
+        if role == Utilisateur.ETUDIANT:
+            username = username or _admin_texte(corps, 'matricule', 'matricule')
+        password = _admin_texte(corps, 'password', 'mot de passe')
+        utilisateur = Utilisateur(username=username, role=role, **donnees)
+        validate_password(password, user=utilisateur)
+        utilisateur.set_password(password)
+    else:
+        utilisateur = profil.utilisateur
+        utilisateur.role = role
+        utilisateur.first_name = donnees['first_name']
+        utilisateur.last_name = donnees['last_name']
+        utilisateur.email = donnees['email']
+        active = corps.get('active')
+        if not isinstance(active, bool):
+            raise ValueError('Le statut du compte est invalide.')
+        utilisateur.is_active = active
+
+    utilisateur.full_clean()
+    utilisateur.save()
+    return utilisateur
+
+
+def _admin_modifier_ressource(resource, action, corps):
+    if not isinstance(corps, dict):
+        raise ValueError('Les données de la ressource sont invalides.')
+
+    identifiant = corps.get('id')
+    creation = action == 'create'
+    if action not in ('create', 'update', 'delete'):
+        raise ValueError('Action inconnue.')
+    if not creation:
+        if isinstance(identifiant, bool) or not str(identifiant or '').isdigit():
+            raise ValueError("L'identifiant de la ressource est invalide.")
+        identifiant = int(identifiant)
+
+    mapping = {
+        'programs': (Filiere, 'Filière'),
+        'classes': (Classe, 'Classe'),
+        'periods': (Periode, 'Période'),
+        'subjects': (Matiere, 'Matière'),
+        'assignments': (Affectation, 'Affectation'),
+        'evaluation_types': (TypeEvaluation, "Type d’évaluation"),
+        'teachers': (Enseignant, 'Enseignant'),
+        'students': (Etudiant, 'Étudiant'),
+    }
+    if resource not in mapping:
+        raise ValueError('Type de ressource inconnu.')
+    model, label = mapping[resource]
+
+    if action == 'delete':
+        if resource in ('teachers', 'students'):
+            raise ValueError("Désactivez le compte au lieu de supprimer un profil utilisateur.")
+        instance = _admin_modele(model, identifiant, label)
+        instance.delete()
+        return {'message': f'{label} supprimé.'}
+
+    if resource in ('teachers', 'students'):
+        if creation:
+            role = (get_user_model().ENSEIGNANT if resource == 'teachers'
+                    else get_user_model().ETUDIANT)
+            utilisateur = _admin_personne(corps, role)
+            if resource == 'teachers':
+                profil = Enseignant(utilisateur=utilisateur)
+                profil.full_clean()
+                profil.save()
+            else:
+                classe = _admin_modele(
+                    Classe, _admin_entier(corps, 'class_id', 'classe'), 'Classe')
+                matricule = _admin_texte(corps, 'matricule', 'matricule')
+                profil = Etudiant(
+                    utilisateur=utilisateur, classe=classe, matricule=matricule)
+                profil.full_clean()
+                profil.save()
+            return {'message': f'Compte {label.lower()} créé.', 'id': profil.pk}
+
+        profil = _admin_modele(model, identifiant, label)
+        role = (get_user_model().ENSEIGNANT if resource == 'teachers'
+                else get_user_model().ETUDIANT)
+        utilisateur = _admin_personne(corps, role, profil)
+        if resource == 'students':
+            profil.classe = _admin_modele(
+                Classe, _admin_entier(corps, 'class_id', 'classe'), 'Classe')
+            profil.matricule = _admin_texte(corps, 'matricule', 'matricule')
+            profil.full_clean()
+            profil.save()
+        return {'message': 'Compte mis à jour.', 'id': profil.pk,
+                'active': utilisateur.is_active}
+
+    instance = None if creation else _admin_modele(model, identifiant, label)
+    if resource == 'programs':
+        instance = instance or Filiere()
+        instance.nom = _admin_texte(corps, 'name', 'nom')
+    elif resource == 'classes':
+        instance = instance or Classe()
+        instance.nom = _admin_texte(corps, 'name', 'nom')
+        instance.filiere = _admin_modele(
+            Filiere, _admin_entier(corps, 'program_id', 'filière'), 'Filière')
+        instance.effectif = _admin_entier(corps, 'headcount', 'effectif', False)
+    elif resource == 'periods':
+        instance = instance or Periode()
+        instance.libelle = _admin_texte(corps, 'label', 'libellé')
+        instance.annee_universitaire = _admin_texte(
+            corps, 'academic_year', 'année universitaire')
+        instance.date_debut = _admin_date(corps, 'start_date', 'date de début')
+        instance.date_fin = _admin_date(corps, 'end_date', 'date de fin')
+        if instance.date_fin < instance.date_debut:
+            raise ValueError('La date de fin doit être postérieure au début.')
+    elif resource == 'subjects':
+        instance = instance or Matiere()
+        instance.intitule = _admin_texte(corps, 'title', 'intitulé')
+        instance.coefficient = _admin_decimal(corps, 'coefficient', 'coefficient')
+        instance.classe = _admin_modele(
+            Classe, _admin_entier(corps, 'class_id', 'classe'), 'Classe')
+        instance.periode = _admin_modele(
+            Periode, _admin_entier(corps, 'period_id', 'période'), 'Période')
+    elif resource == 'assignments':
+        enseignant = _admin_modele(
+            Enseignant, _admin_entier(corps, 'teacher_id', 'enseignant'), 'Enseignant')
+        matiere = _admin_modele(
+            Matiere, _admin_entier(corps, 'subject_id', 'matière'), 'Matière')
+        instance = instance or Affectation()
+        instance.enseignant = enseignant
+        instance.matiere = matiere
+    elif resource == 'evaluation_types':
+        instance = instance or TypeEvaluation()
+        instance.libelle = _admin_texte(corps, 'label', 'libellé')
+
+    instance.full_clean()
+    instance.save()
+    return {'message': f'{label} enregistré.', 'id': instance.pk}
+
+
+@mobile_api('admin')
+def modifier_donnees_admin_mobile(request, resource):
+    if request.method != 'POST':
+        return _erreur('Méthode non autorisée.', 405)
+    corps, erreur = _corps_json(request)
+    if erreur:
+        return erreur
+    action = corps.get('action')
+    donnees = corps.get('data', {})
+    try:
+        with transaction.atomic():
+            resultat = _admin_modifier_ressource(resource, action, donnees)
+    except ValueError as erreur:
+        return _erreur(str(erreur), 400)
+    except ValidationError as erreur:
+        return _erreur(_admin_erreur_validation(erreur), 400)
+    except ProtectedError:
+        return _erreur(
+            'Cette donnée est déjà utilisée et ne peut pas être supprimée.', 409)
+    except IntegrityError:
+        return _erreur(
+            'Une donnée identique existe déjà ou cette opération est incompatible.', 409)
+    return JsonResponse(resultat)

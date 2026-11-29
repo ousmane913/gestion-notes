@@ -18,4 +18,7 @@ urlpatterns = [
     path('admin/evaluations/<int:pk>/', mobile_api.evaluation_admin_mobile,
          name='admin-evaluation'),
     path('admin/journal/', mobile_api.journal_admin_mobile, name='admin-journal'),
+    path('admin/data/', mobile_api.donnees_admin_mobile, name='admin-data'),
+    path('admin/data/<str:resource>/', mobile_api.modifier_donnees_admin_mobile,
+         name='admin-data-resource'),
 ]

@@ -7,7 +7,7 @@ from django.test import TestCase
 
 from comptes.models import Utilisateur
 from notes.models import Evaluation, Note
-from scolarite.models import Etudiant
+from scolarite.models import Affectation, Classe, Enseignant, Etudiant, Filiere
 
 
 class MobileApiTest(TestCase):
@@ -186,3 +186,111 @@ class MobileApiTest(TestCase):
         self.assertEqual(publication.status_code, 200)
         evaluation.refresh_from_db()
         self.assertEqual(evaluation.statut, Evaluation.PUBLIE)
+
+    def test_la_gestion_des_donnees_est_reservee_a_l_administration(self):
+        admin = self.entete_auth('admin')
+        reponse = self.client.get('/api/mobile/admin/data/', **admin)
+
+        self.assertEqual(reponse.status_code, 200)
+        ressources = reponse.json()['resources']
+        self.assertTrue(ressources['students'])
+        self.assertTrue(ressources['teachers'])
+        self.assertTrue(ressources['classes'])
+        self.assertIn('enrolled_count', ressources['classes'][0])
+
+        etudiant = self.entete_auth('21INF001')
+        refuse = self.client.get('/api/mobile/admin/data/', **etudiant)
+        self.assertEqual(refuse.status_code, 403)
+
+        enseignant = self.entete_auth('ensa')
+        refuse = self.client.post(
+            '/api/mobile/admin/data/programs/',
+            data=json.dumps({
+                'action': 'create',
+                'data': {'name': 'Informatique'},
+            }),
+            content_type='application/json',
+            **enseignant,
+        )
+        self.assertEqual(refuse.status_code, 403)
+
+    def test_administration_mobile_cree_classe_et_compte_etudiant(self):
+        admin = self.entete_auth('admin')
+        filiere = Filiere.objects.create(nom='Gestion mobile')
+        creation_classe = self.client.post(
+            '/api/mobile/admin/data/classes/',
+            data=json.dumps({
+                'action': 'create',
+                'data': {
+                    'name': 'GM1',
+                    'program_id': filiere.pk,
+                    'headcount': 25,
+                },
+            }),
+            content_type='application/json',
+            **admin,
+        )
+        self.assertEqual(creation_classe.status_code, 200)
+        classe = Classe.objects.get(pk=creation_classe.json()['id'])
+        self.assertEqual(classe.effectif, 25)
+
+        creation_etudiant = self.client.post(
+            '/api/mobile/admin/data/students/',
+            data=json.dumps({
+                'action': 'create',
+                'data': {
+                    'first_name': 'Awa',
+                    'last_name': 'Traore',
+                    'email': 'awa.traore.mobile@example.com',
+                    'password': 'AwaSecurePassword2026!',
+                    'matricule': 'GM1-001',
+                    'class_id': classe.pk,
+                },
+            }),
+            content_type='application/json',
+            **admin,
+        )
+        self.assertEqual(creation_etudiant.status_code, 200)
+        etudiant = Etudiant.objects.get(pk=creation_etudiant.json()['id'])
+        self.assertEqual(etudiant.classe, classe)
+        self.assertEqual(etudiant.utilisateur.role, Utilisateur.ETUDIANT)
+        self.assertEqual(etudiant.utilisateur.get_username(), 'GM1-001')
+
+    def test_administration_mobile_affecte_une_matiere_a_un_enseignant(self):
+        admin = self.entete_auth('admin')
+        matiere = next(iter(self.client.get(
+            '/api/mobile/admin/data/', **admin).json()['resources']['subjects']))
+        creation_enseignant = self.client.post(
+            '/api/mobile/admin/data/teachers/',
+            data=json.dumps({
+                'action': 'create',
+                'data': {
+                    'username': 'mobile_teacher',
+                    'first_name': 'Nadia',
+                    'last_name': 'Kone',
+                    'email': 'nadia.kone.mobile@example.com',
+                    'password': 'TeacherSecurePassword2026!',
+                },
+            }),
+            content_type='application/json',
+            **admin,
+        )
+        self.assertEqual(creation_enseignant.status_code, 200)
+        enseignant = Enseignant.objects.get(pk=creation_enseignant.json()['id'])
+
+        affectation = self.client.post(
+            '/api/mobile/admin/data/assignments/',
+            data=json.dumps({
+                'action': 'create',
+                'data': {
+                    'teacher_id': enseignant.pk,
+                    'subject_id': matiere['id'],
+                },
+            }),
+            content_type='application/json',
+            **admin,
+        )
+
+        self.assertEqual(affectation.status_code, 200)
+        self.assertTrue(Affectation.objects.filter(
+            enseignant=enseignant, matiere_id=matiere['id']).exists())
