@@ -154,11 +154,17 @@ class _AdminManagementScreenState extends State<AdminManagementScreen> {
                   Expanded(
                     child: Text(
                       '${_resourceLabels[_resource]} · ${records.length}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                    ),
                     onPressed: () => _edit(resources),
                     icon: const Icon(Icons.add),
                     label: const Text('Ajouter'),
