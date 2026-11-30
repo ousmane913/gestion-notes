@@ -17,8 +17,15 @@ MENU_ENSEIGNANT = [('Mes évaluations', 'espace_enseignant', 'liste'),
                    ('Nouvelle évaluation', 'evaluation_nouvelle', 'nouvelle')]
 
 
-def _contexte(actif, **extra):
-    return {'theme': 'theme-ens', 'role_label': 'Espace enseignant', 'menu': MENU_ENSEIGNANT, 'actif': actif, **extra}
+def _contexte(actif, utilisateur, **extra):
+    return {
+        'theme': 'theme-ens',
+        'role_label': 'Espace enseignant',
+        'nom_enseignant': utilisateur.get_full_name() or utilisateur.get_username(),
+        'menu': MENU_ENSEIGNANT,
+        'actif': actif,
+        **extra,
+    }
 
 
 def _evaluations_de(utilisateur):
@@ -48,7 +55,8 @@ def _texte(valeur):
 def espace_enseignant(request):
     evaluations = (_evaluations_de(request.user).select_related('matiere__classe', 'type_evaluation')
                    .order_by('-date_evaluation'))
-    return render(request, 'enseignant/liste.html', _contexte('liste', evaluations=evaluations))
+    return render(request, 'enseignant/liste.html',
+                  _contexte('liste', request.user, evaluations=evaluations))
 
 
 @role_requis('enseignant')
@@ -62,7 +70,8 @@ def evaluation_nouvelle(request):
         else:
             messages.success(request, 'Évaluation créée. Vous pouvez saisir les notes.')
             return redirect('evaluation_saisie', pk=evaluation.pk)
-    return render(request, 'enseignant/nouvelle.html', _contexte('nouvelle', form=form))
+    return render(request, 'enseignant/nouvelle.html',
+                  _contexte('nouvelle', request.user, form=form))
 
 
 @role_requis('enseignant')
@@ -107,4 +116,5 @@ def evaluation_saisie(request, pk):
             absent = bool(note) and note.absence != 'aucune'
         lignes.append({'etudiant': e, 'valeur': valeur, 'absent': absent, 'note': note})
     return render(request, 'enseignant/saisie.html',
-                  _contexte('liste', evaluation=evaluation, lignes=lignes, modifiable=modifiable))
+                  _contexte('liste', request.user, evaluation=evaluation,
+                            lignes=lignes, modifiable=modifiable))

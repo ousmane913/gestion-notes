@@ -19,6 +19,7 @@
 <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}<button type="submit">Se déconnecter</button></form>
 </nav>
 <main>
+{% if nom_enseignant %}<h1>Bienvenue, {{ nom_enseignant }}, sur votre espace enseignant</h1>{% endif %}
 {% for message in messages %}<div class="message {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
 {% block contenu %}{% endblock %}
 </main>

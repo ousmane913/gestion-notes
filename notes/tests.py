@@ -141,6 +141,13 @@ class EspaceEnseignantTest(BaseTest):
         self.assertContains(reponse, 'Intelligence artificielle')
         self.assertNotContains(reponse, 'Statistiques')
 
+    def test_l_espace_affiche_le_nom_de_l_enseignant(self):
+        self.connecter('ensa')
+        self.assertContains(
+            self.client.get('/enseignant/'),
+            'Bienvenue, Enseignant A, sur votre espace enseignant',
+        )
+
     def test_un_enseignant_ne_peut_pas_ouvrir_l_evaluation_d_un_collegue(self):
         self.connecter('ensa')
         self.assertEqual(self.client.get(f'/enseignant/evaluations/{self.statistiques().pk}/').status_code, 404)
