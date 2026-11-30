@@ -1,214 +1,368 @@
-# Gestion des notes : version Django
+# Gestion des notes
 
-Projet de gestion des notes d'un établissement (enseignants, administration, étudiants).
-Le projet inclut un site Django, une API mobile authentifiée, une application Flutter
-pour Android/iOS, les modèles et migrations MySQL, et les espaces enseignant,
-administration et étudiant.
+Application de gestion scolaire composée d’un site web Django, d’une API JSON
+authentifiée et d’une application Flutter pour Android et iOS. Elle permet à
+l’administration de gérer les données scolaires et le cycle de publication,
+aux enseignants de saisir les évaluations et aux étudiants de consulter leurs
+résultats.
 
-## 1. Installation
+## Accès à la démo
 
-Python 3.10 ou plus récent et MySQL 8 sont nécessaires. Ouvrez un terminal dans le dossier du projet.
+- Site web : <https://gestion-notes-3hkd.onrender.com/>
+- API mobile : <https://gestion-notes-3hkd.onrender.com/api/mobile/>
+- APK Android de la démo : [télécharger la dernière release GitHub](https://github.com/ousmane913/gestion-notes/releases/latest)
+- Version Android documentée : `v1.0.0-demo.5`
 
-### Créer l'environnement virtuel
+Le service de démonstration peut être mis en veille par l’hébergeur. Son premier
+chargement après une période d’inactivité peut donc prendre un peu de temps.
 
-    python -m venv venv
+## Fonctionnalités
 
-### Activer l'environnement virtuel
+### Administration
 
-| Système | Commande |
-|---|---|
-| Windows, PowerShell | `venv\Scripts\Activate.ps1` |
-| Windows, invite de commandes (cmd) | `venv\Scripts\activate.bat` |
-| Linux ou macOS | `source venv/bin/activate` |
+- Gérer les périodes universitaires, les filières, les classes, les effectifs,
+  les matières, leurs coefficients et les types d’évaluation.
+- Créer et modifier les comptes des enseignants et des étudiants, rattacher un
+  étudiant à sa classe et activer ou désactiver les comptes.
+- Affecter un enseignant à une matière (et ainsi à sa classe et sa période).
+- Voir les évaluations et leur état : brouillon, soumise, validée ou publiée.
+- Examiner les notes, décider si une absence est justifiée ou injustifiée,
+  renvoyer une évaluation à l’enseignant avec un motif, valider, publier ou
+  dépublier les notes.
+- Corriger une note déjà publiée. Les actions importantes sur les évaluations
+  et les notes sont inscrites dans le journal.
 
-Si PowerShell refuse (« l'exécution de scripts est désactivée »), lancez d'abord, dans la même fenêtre :
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`
+Sur le site web, les onglets **Référentiels** ouvrent les formulaires
+d’administration Django pour créer ou modifier les filières, classes,
+périodes, matières et types d’évaluation. La gestion des utilisateurs et des
+affectations est également accessible dans le back-office Django
+(`/admin/`). Dans l’application mobile, l’onglet **Données** fournit directement
+les formulaires de gestion pour ces ressources, les enseignants, les
+étudiants et les affectations.
 
-Le terminal affiche `(venv)` au début de la ligne quand l'environnement est actif.
-Pour le quitter : `deactivate`.
+### Enseignants
 
-### Installer les dépendances
+- Voir uniquement les évaluations des matières qui leur sont affectées.
+- Créer une évaluation en choisissant la matière, le type, la date, un barème
+  de 10 ou 20 et un coefficient positif.
+- Saisir ou modifier le brouillon des notes des étudiants de la classe,
+  indiquer les absences et soumettre l’évaluation à l’administration lorsque
+  toutes les notes ou absences sont renseignées.
+- Consulter le motif d’un éventuel renvoi et corriger le brouillon avant de le
+  soumettre à nouveau.
+- Voir leur nom en haut de l’espace enseignant sur le site web.
 
-    pip install -r requirements.txt
+### Étudiants
 
-## 2. Base de données
+- Consulter leur relevé et choisir une période.
+- Voir les moyennes par matière, la moyenne générale et le détail des notes
+  déjà publiées.
+- Voir si la moyenne d’une matière est en attente, provisoire ou complète.
+- Consulter leur rang si l’effectif de la classe est renseigné. Les ex æquo
+  partagent le même rang ; le rang reste provisoire tant que toutes les
+  évaluations ne sont pas publiées.
+- Imprimer le relevé ou l’enregistrer en PDF depuis le site web.
 
-En local, MySQL est utilisé par défaut. Pour un essai rapide sans MySQL,
-mettez `DB_ENGINE=sqlite` dans `.env`. En production, `DATABASE_URL` permet
-d'utiliser une URL de connexion PostgreSQL ou MySQL hébergée.
+Un étudiant ne peut voir que ses propres résultats publiés ; l’application ne
+révèle pas les notes des autres étudiants.
 
-Créez la base (adaptez l'utilisateur) :
+### Application mobile et API
 
-    mysql -u root -p -e "CREATE DATABASE gestion_notes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+L’application Flutter reprend les espaces étudiant, enseignant et
+administrateur. L’administration dispose de trois onglets : **Validations**,
+**Données** et **Journal**. La connexion utilise un jeton à durée limitée,
+conservé dans le stockage sécurisé de l’appareil. Les autorisations sont
+vérifiées côté serveur par rôle, pas seulement masquées dans l’interface.
 
-Copiez le fichier de configuration puis renseignez `DB_USER` et `DB_PASSWORD` :
+Les principales routes de l’API, préfixées par `/api/mobile/`, sont :
 
-| Système | Commande |
-|---|---|
-| Windows | `copy .env.example .env` |
-| Linux ou macOS | `cp .env.example .env` |
+- `auth/login/` et `auth/me/` : connexion et profil du compte ;
+- `student/report/` : relevé de l’étudiant connecté ;
+- `teacher/options/` et `teacher/evaluations/` : options, liste, création et
+  saisie des évaluations affectées à l’enseignant connecté ;
+- `admin/evaluations/`, `admin/journal/` et `admin/data/` : validations,
+  journal et gestion des données réservés à l’administration.
 
-Le fichier `.env` ne doit jamais être publié (il est déjà dans `.gitignore`).
-Pour PostgreSQL ou MySQL hébergé, renseignez `DATABASE_URL` avec l'URL de
-connexion privée fournie par l'hébergeur. Lorsqu'elle est définie, elle prend
-priorité sur `DB_ENGINE` et les paramètres `DB_*`.
+## Parcours de mise en service scolaire
 
-### Configuration de sécurité
+Pour préparer une classe à la saisie des notes, l’administrateur suit cet
+ordre :
 
-Pour le développement, `DEBUG=1` est accepté avec une clé locale automatique.
+1. Créer une **période** avec son année universitaire et ses dates.
+2. Créer la **filière**, puis la **classe** qui lui est rattachée. Renseigner
+   l’effectif déclaré si le rang doit être affiché.
+3. Créer les comptes des **enseignants** et des **étudiants**. Chaque étudiant
+   doit avoir un matricule unique et être rattaché à une classe.
+4. Créer les **matières** en leur associant une classe, une période et un
+   coefficient positif.
+5. Affecter chaque **enseignant** aux matières qu’il doit enseigner.
+6. Créer les **types d’évaluation** nécessaires (par exemple devoir, TP,
+   examen ou projet).
+7. L’enseignant crée l’évaluation, saisit les notes et les absences, puis la
+   soumet.
+8. L’administration statue sur chaque absence : une absence justifiée est
+   exclue du calcul ; une absence injustifiée compte pour zéro. Elle peut
+   ensuite renvoyer l’évaluation avec un motif ou la valider.
+9. Après validation, l’administration publie les notes. Elles deviennent alors
+   visibles sur le relevé de l’étudiant.
 
-Avant toute mise en production :
+La création d’une classe ne crée pas automatiquement ses matières ni les
+affectations des enseignants : ces étapes doivent être réalisées séparément.
 
-1. Générez une clé unique :
+## Règles de calcul et de publication
 
-       python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+- Seules les évaluations **publiées** sont prises en compte et visibles sur le
+  relevé.
+- Chaque note est convertie sur 20 (`note / barème × 20`).
+- La moyenne d’une matière est pondérée par les coefficients des évaluations ;
+  la moyenne générale est ensuite pondérée par les coefficients des matières
+  qui ont des résultats publiés.
+- Une absence justifiée est exclue du calcul ; une absence injustifiée vaut
+  zéro. Une absence « à statuer » doit être décidée par l’administration avant
+  validation.
+- Les notes sont arrondies à deux décimales pour l’affichage. Une matière est
+  « en attente » si rien n’y est publié, « provisoire » si seule une partie de
+  ses évaluations est publiée, et « complète » si toutes le sont.
+- Une évaluation soumise ne peut être validée tant qu’il reste des absences à
+  statuer. La publication ne peut se faire qu’après validation.
 
-2. Placez cette valeur dans `SECRET_KEY` du fichier `.env`.
-3. Configurez `DEBUG=0`, `ALLOWED_HOSTS` avec les noms de domaine réels et
-   `CSRF_TRUSTED_ORIGINS` avec les URL HTTPS autorisées.
-4. Conservez `SECURE_SSL_REDIRECT=1` lorsque Django est directement servi derrière HTTPS.
+Avec les données de démonstration et un effectif de classe de 5, les moyennes
+générales attendues sont :
 
-## 3. Créer les tables et charger les données de test
+| Matricule | Moyenne générale /20 | Rang |
+|---|---:|---:|
+| `21INF003` | 16,38 | 1er |
+| `21INF001` | 14,13 | 2e |
+| `21INF005` | 13,50 | 3e |
+| `21INF002` | 12,19 | 4e |
+| `21INF004` | 9,75 | 5e |
 
-    python manage.py migrate
-    python manage.py charger_donnees_test
-    python manage.py runserver
+## Comptes de démonstration
 
-Ouvrez http://127.0.0.1:8000/ . Mot de passe de tous les comptes : `motdepasse123`.
+Après avoir chargé les données d’exemple (voir la configuration locale), les
+comptes ont tous le mot de passe `motdepasse123` :
 
-| Rôle | Identifiant |
-|---|---|
-| Administrateur | `admin` |
-| Enseignant A (Java, Intelligence artificielle) | `ensa` |
-| Enseignant B (Probabilités, Statistiques) | `ensb` |
-| Étudiants | `21INF001` à `21INF005` (le matricule sert d'identifiant) |
-
-Le back-office Django est sur http://127.0.0.1:8000/admin/ (compte `admin`).
-
-## 4. Tests
-
-    python manage.py test
-
-Avec MySQL, Django crée puis supprime une base `test_gestion_notes` : l'utilisateur MySQL doit avoir le droit de créer des bases.
-
-## 5. Moyennes attendues avec le jeu de données (calculées à la main)
-
-Règles : chaque note est ramenée sur 20 (valeur / barème x 20) ; seules les évaluations publiées comptent ;
-une absence justifiée est exclue ; une absence injustifiée compte zéro ; la moyenne générale pondère les matières
-(Java 3, Probabilités 2, Intelligence artificielle 3, Statistiques 2 non publiée donc ignorée) et n'arrondit qu'à la fin.
-
-| Matricule | Étudiant | Moyenne en IA | Moyenne générale |
-|---|---|---|---|
-| 21INF001 | Kouassi Aya | 14,00 | 14,13 |
-| 21INF002 | Traoré Ibrahim | 12,67 | 12,19 |
-| 21INF003 | Koné Mariam | 16,67 | 16,38 |
-| 21INF004 | Yao Kévin | 8,00 (devoir injustifié = 0) | 9,75 |
-| 21INF005 | Bamba Fatou | 16,00 (examen justifié exclu) | 13,50 |
-
-La version Laravel doit afficher exactement les mêmes valeurs avec le même jeu de données.
-
-### Visibilité des notes et état d'une matière
-
-Un étudiant ne voit une note qu'une fois son évaluation **publiée**. Sur le relevé, chaque matière porte un état :
-
-- **En attente de publication** : aucune évaluation de la matière n'est publiée (pas de moyenne) ;
-- **Moyenne provisoire** : une partie seulement des évaluations est publiée (ex. « 1 évaluation sur 2 publiée ») ;
-- **Moyenne complète** : toutes les évaluations existantes de la matière sont publiées.
-
-### Rang et effectif
-
-- L'**effectif** est saisi par l'administration pour chaque classe (Référentiels, onglet Classes, « Modifier », champ Effectif).
-  Il ne peut pas être inférieur au nombre d'étudiants déjà inscrits dans l'application.
-- Le **rang** est calculé automatiquement d'après la moyenne générale arrondie (celle qui est affichée) : 1er, 2e, 3e...
-  Les ex æquo partagent le même rang (1, 2, 2, 4). Un étudiant sans moyenne n'a pas de rang.
-- Le rang n'est affiché que lorsque l'effectif est renseigné. Il est marqué « provisoire » tant que toutes les matières
-  de l'étudiant ne sont pas publiées. L'étudiant voit son rang, jamais les moyennes des autres.
-
-| Matricule | Moyenne générale | Rang (effectif 5) |
+| Rôle | Identifiant | Données visibles |
 |---|---|---|
-| 21INF003 | 16,38 | 1er |
-| 21INF001 | 14,13 | 2e |
-| 21INF005 | 13,50 | 3e |
-| 21INF002 | 12,19 | 4e |
-| 21INF004 | 9,75 | 5e |
+| Administrateur | `admin` | Gestion et validation |
+| Enseignant A | `ensa` | Java, Intelligence artificielle |
+| Enseignant B | `ensb` | Probabilités, Statistiques |
+| Étudiant | `21INF001` à `21INF005` | Relevé individuel |
 
-## 6. Structure
+Ces comptes et mots de passe sont réservés aux essais. Ne les utilisez pas en
+production et ne chargez jamais le jeu de démonstration dans une base contenant
+des données réelles.
 
-- `config/` : réglages (MySQL, français, fuseau Africa/Abidjan) et routes.
-- `comptes/` : modèle `Utilisateur` (rôles), connexion, redirection par rôle, contrôle d'accès côté serveur.
-- `scolarite/` : périodes, filières, classes, étudiants, enseignants, matières, affectations.
-- `notes/` : types d'évaluation, évaluations, notes, journal ; `services.py` (cycle de statuts) et `calculs.py` (moyennes).
-- `templates/` : modèles HTML Django communs et propres à chaque espace.
-- `static/` : feuilles CSS et scripts JavaScript du site web.
-- `mobile_app/` : application Flutter Android/iOS, connectée au backend via `/api/mobile/`.
-- Les noms de tables et de colonnes suivent le script SQL du dossier de conception.
+## Installation locale du site web
 
-## 7. Dépannage
+### Prérequis
 
-- `Access denied for user` : vérifiez `DB_USER` et `DB_PASSWORD` dans `.env`.
-- `Unknown database 'gestion_notes'` : la base n'est pas créée (étape 2).
-- `Can't connect to MySQL server` : le service MySQL n'est pas démarré (XAMPP, WAMP ou service Windows).
-- Ne changez pas `AUTH_USER_MODEL` après la première migration : il faudrait recréer la base.
+- Python 3.10 ou plus récent ;
+- MySQL 8 pour une installation MySQL, ou SQLite pour un essai local rapide ;
+- Flutter avec Dart 3.14.0 ou plus récent pour lancer l’application mobile.
 
-## 8. Application Flutter
+Toutes les commandes Python ci-dessous sont à exécuter depuis la racine du
+dépôt, où se trouvent `manage.py` et `requirements.txt`.
 
-L'application mobile se trouve dans `mobile_app/`. Elle couvre les espaces étudiant (relevé),
-enseignant (création et saisie) et administration (validation, publication et journal).
+### 1. Créer l’environnement et installer les dépendances
 
-Pour un émulateur Android, l'URL API par défaut (`http://10.0.2.2:8000/api/mobile`) vise le PC hôte.
-Ajoutez `10.0.2.2` à `ALLOWED_HOSTS` et lancez Django avec :
+```powershell
+python -m venv venv
+venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
 
-    python manage.py runserver 0.0.0.0:8000
+Si PowerShell bloque l’activation du script, autorisez-la uniquement pour la
+fenêtre courante puis recommencez :
 
-Depuis `mobile_app/`, démarrez l'app :
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+venv\Scripts\Activate.ps1
+```
 
-    flutter pub get
-    flutter run
+### 2. Configurer la base et les variables d’environnement
 
-Pour un téléphone connecté au même Wi-Fi, utilisez l'adresse IPv4 du PC :
+Copiez le modèle, puis modifiez `.env` (ce fichier ne doit pas être ajouté à
+Git) :
 
-    flutter run --dart-define=API_BASE_URL=http://ADRESSE_IPV4_DU_PC:8000/api/mobile
+```powershell
+Copy-Item .env.example .env
+```
 
-Ajoutez cette adresse à `ALLOWED_HOSTS` et autorisez le port 8000 sur le réseau privé si le
-pare-feu le demande. Le trafic HTTP est autorisé uniquement pour la configuration Android de
-debug ; une version publiée doit utiliser HTTPS.
+Pour MySQL, créez la base et renseignez `DB_NAME`, `DB_USER`, `DB_PASSWORD`,
+`DB_HOST` et `DB_PORT` :
 
-## 9. Déployer une démo sur Render
+```sql
+CREATE DATABASE gestion_notes
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
 
-Le site Django et l'API mobile peuvent être déployés ensemble. Le dépôt prend
-en charge PostgreSQL via `DATABASE_URL` et peut être testé sur les offres
-gratuites de Render :
+Pour une base SQLite locale, mettez `DB_ENGINE=sqlite` dans `.env`. Si
+`DATABASE_URL` est définie, elle est prioritaire sur `DB_ENGINE` et les
+paramètres `DB_*`.
 
-1. Créez une base **PostgreSQL Free** et un service Web **Free** Render dans
-   la même région. Reliez le service Web au dépôt GitHub et à la branche `main`.
-2. Configurez la commande de build `bash build.sh` et la commande de démarrage :
+### 3. Créer le schéma et choisir un mode de démarrage
 
-       gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+```powershell
+python manage.py migrate
+```
 
-3. Dans les variables d'environnement du service Web, définissez :
-   - `DATABASE_URL` : URL interne de la base PostgreSQL Render ;
-   - `SECRET_KEY` : une clé Django secrète et unique ;
-   - `DEBUG=0` ;
-   - `SECURE_SSL_REDIRECT=1` ;
-   - `ALLOWED_HOSTS` : le domaine public attribué au service Render ;
-   - `CSRF_TRUSTED_ORIGINS` : l'origine HTTPS du domaine, par exemple
-     `https://gestion-notes.onrender.com`.
-4. Attendez la fin du déploiement et utilisez le domaine HTTPS généré par Render
-   pour le site et l'API. Les données de démonstration peuvent être chargées
-   depuis un poste local avec l'URL externe de la base dans `DATABASE_URL`.
+Pour essayer le projet avec ses données et comptes d’exemple :
 
-Cette configuration gratuite est réservée aux essais : le service Web s'endort
-après une période d'inactivité, et la base gratuite expire après 30 jours.
-Render ne fournit pas de sauvegardes sur ce forfait; après expiration, la base
-est récupérable pendant 14 jours uniquement en passant à un forfait payant,
-puis elle est supprimée. Utilisez exclusivement des données fictives et
-n'exécutez pas `charger_donnees_test` sur une base contenant des données réelles.
-Pour continuer le test après 30 jours, migrez vers un hébergement payant avant
-l'expiration.
+```powershell
+python manage.py charger_donnees_test
+```
 
-La compilation de l'APK devra utiliser l'URL publique HTTPS :
+Pour démarrer avec vos propres données, créez plutôt le premier administrateur
+et ne lancez pas la commande de données de test :
 
-    flutter build apk --release --dart-define=API_BASE_URL=https://VOTRE-DOMAINE/api/mobile
+```powershell
+python manage.py createsuperuser
+```
 
-L'APK debug ne doit pas être distribuée comme version publiée. Une publication
-Play Store nécessite également une signature Android de production.
+Lancez ensuite le serveur local :
+
+```powershell
+python manage.py runserver
+```
+
+Ouvrez <http://127.0.0.1:8000/>. La page de connexion redirige chaque compte
+vers l’espace correspondant à son rôle. Le back-office Django est disponible
+sur <http://127.0.0.1:8000/admin/>.
+
+## Lancer l’application Flutter en local
+
+Depuis `mobile_app/` :
+
+```powershell
+flutter pub get
+flutter run
+```
+
+L’URL API par défaut (`http://10.0.2.2:8000/api/mobile`) est destinée à
+l’émulateur Android. Pour tester avec un téléphone sur le même réseau Wi-Fi :
+
+1. Lancez Django sur toutes les interfaces réseau :
+
+   ```powershell
+   python manage.py runserver 0.0.0.0:8000
+   ```
+
+2. Ajoutez l’adresse IP locale de l’ordinateur à `ALLOWED_HOSTS` dans `.env`.
+3. Lancez l’application en remplaçant `ADRESSE_IPV4_DU_PC` par cette adresse :
+
+   ```powershell
+   flutter run --dart-define=API_BASE_URL=http://ADRESSE_IPV4_DU_PC:8000/api/mobile
+   ```
+
+Le HTTP non chiffré est destiné aux essais locaux. Une application distribuée
+doit communiquer avec une API en HTTPS.
+
+## Tests et contrôles
+
+Avec la base locale configurée dans `.env` :
+
+```powershell
+python manage.py check
+python manage.py test
+```
+
+Les tests Django couvrent les calculs, les droits par rôle, le cycle de
+validation/publication, la saisie web et les routes de l’API mobile. Pour les
+tests Flutter, depuis `mobile_app/` :
+
+```powershell
+flutter analyze
+flutter test
+```
+
+## Déploiement web et API sur Render
+
+Le dépôt contient `build.sh`, qui installe les dépendances, collecte les
+fichiers statiques et applique les migrations. Dans le service Web Render,
+configurez :
+
+- **Build command** : `bash build.sh`
+- **Start command** :
+
+  ```sh
+  gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+  ```
+
+- Une base PostgreSQL Render reliée au service, puis ses variables :
+  `DATABASE_URL`, `SECRET_KEY`, `DEBUG=0`, `ALLOWED_HOSTS`,
+  `CSRF_TRUSTED_ORIGINS` et `SECURE_SSL_REDIRECT=1`.
+
+`ALLOWED_HOSTS` doit contenir le domaine du service sans protocole ;
+`CSRF_TRUSTED_ORIGINS` doit contenir son origine HTTPS complète. Ne publiez
+jamais les valeurs secrètes dans Git. Une fois le service relié à la branche
+`main`, chaque push déclenche le déploiement automatique si cette option est
+activée dans Render. Consultez les journaux Render pour confirmer la réussite
+des migrations et du démarrage.
+
+N’utilisez que des données fictives sur une base de démonstration. Les limites
+et la conservation des données des offres Render pouvant évoluer, vérifiez les
+conditions actuelles de votre base et prévoyez des sauvegardes pour tout usage
+important.
+
+## Construire et publier une mise à jour Android
+
+Les étapes détaillées de création de la clé de signature pour Google Play sont
+dans [`mobile_app/README.md`](mobile_app/README.md). Gardez le keystore et ses
+mots de passe en lieu sûr ; ne les ajoutez jamais au dépôt. L’identifiant
+Android `ci.gestionnotes.gestion_notes_mobile` doit rester stable.
+
+1. Incrémentez la version et le numéro de build dans
+   `mobile_app/pubspec.yaml`.
+2. Depuis `mobile_app/`, construisez l’APK de production en pointant vers
+   l’API HTTPS déployée :
+
+   ```powershell
+   flutter build apk --release `
+     --dart-define=API_BASE_URL=https://gestion-notes-3hkd.onrender.com/api/mobile
+   ```
+
+3. L’APK est générée dans
+   `mobile_app/build/app/outputs/flutter-apk/app-release.apk`.
+4. Créez une release GitHub correspondant à la version et joignez cette APK.
+   Pour installer la mise à jour, téléchargez-la sur Android puis ouvrez le
+   fichier pour lancer l’installation.
+
+La version de démo GitHub et une version Google Play peuvent utiliser des clés
+de signature différentes. Android peut alors demander de désinstaller la
+version précédente avant d’installer l’autre variante ; les données
+enregistrées sur le serveur ne sont pas supprimées.
+
+## Structure du dépôt
+
+- `config/` : configuration Django et routes principales ;
+- `comptes/` : modèle de compte, connexion, redirection et permissions par rôle ;
+- `scolarite/` : périodes, filières, classes, matières, enseignants,
+  étudiants et affectations ;
+- `notes/` : évaluations, notes, journal, calculs, logique métier et API mobile ;
+- `templates/` et `static/` : pages HTML, styles et scripts du site web ;
+- `mobile_app/` : application Flutter et configuration Android/iOS ;
+- `requirements.txt` : dépendances Python ;
+- `build.sh` : préparation et migrations lors du déploiement Render ;
+- `.env.example` : modèle de configuration locale sans secrets.
+
+## Dépannage
+
+- **`Access denied for user`** : vérifiez les paramètres MySQL dans `.env`.
+- **`Unknown database 'gestion_notes'`** : créez la base puis relancez
+  `python manage.py migrate`.
+- **Connexion MySQL refusée** : vérifiez que le service MySQL fonctionne et
+  que `DB_HOST` et `DB_PORT` sont corrects ; vous pouvez utiliser SQLite pour
+  un essai local.
+- **Compte de test incapable de se connecter** : vérifiez que
+  `python manage.py charger_donnees_test` a été exécutée.
+- **Téléphone incapable de joindre l’API locale** : vérifiez l’IP du PC,
+  `ALLOWED_HOSTS`, le pare-feu et que le téléphone et le PC utilisent le même
+  réseau.
+- **Rang absent** : l’administration doit renseigner un effectif de classe
+  valide.
+- **Nouvelles notes invisibles** : elles ne s’affichent à l’étudiant qu’après
+  soumission, validation puis publication par l’administration.
+- **Migration liée au modèle utilisateur** : ne changez pas `AUTH_USER_MODEL`
+  après la création des premières migrations sans plan de migration de base.
